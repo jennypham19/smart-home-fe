@@ -35,17 +35,21 @@ export const getOrderStatusLabel = (status: OrderStatus | null | undefined) : st
 
 export const getOrderStatusColor = (status: string | null) => {
   switch (status) {
-    case OrderStatus.REJECTED || OrderStatus.MANAGER_REJECTED:
+    case OrderStatus.REJECTED:
+    case OrderStatus.MANAGER_REJECTED:
       return { color: 'error' as const };
+
     case OrderStatus.PENDING_PRODUCTION:
-      return { color: 'warning' as const };
     case OrderStatus.PENDING_MANAGER_APPROVAL:
       return { color: 'warning' as const };
+
     case OrderStatus.IN_PRODUCTION: 
       return { color: 'primary' as const}
     case OrderStatus.PRODUCTION_COMPLETED:
-    default:
+    case OrderStatus.MANAGER_APPROVED:
       return { color: 'success' as const };
+    default:
+      return { color: 'default' as const };  // status không xác định
   }
 };
 
@@ -57,19 +61,21 @@ export const getExchangeOrderStatusLabel = (status: ExchangeOrderStatus | null |
 export const getExchangeOrderStatusColor = (status: string | null) => {
   switch (status) {
     case ExchangeOrderStatus.CANCELLED:
-      return { color: 'error' as const };
     case ExchangeOrderStatus.DELIVERY_FAILED:
       return { color: 'error' as const };
+
     case ExchangeOrderStatus.PENDING_APPROVAL:
-      return { color: 'warning' as const };
     case ExchangeOrderStatus.AWAITING_PICKUP:
       return { color: 'warning' as const };
+
     case ExchangeOrderStatus.DELIVERED: 
-      return { color: 'primary' as const}
     case ExchangeOrderStatus.PICKED_UP: 
       return { color: 'primary' as const}
+
     case ExchangeOrderStatus.OUT_OF_DELIVERY:
-    default:
       return { color: 'success' as const };
+
+    default:
+      return { color: 'default' as const };
   }
 };

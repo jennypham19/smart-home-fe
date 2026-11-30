@@ -39,6 +39,7 @@ export const C = {
   green: '#22C55E',
   red: '#EF4444',
   yellow: '#F5C518',
+  orange: '#F59E0B',
   base: '#1FA3E0',
   track: 'rgba(255,255,255,0.12)',
 };

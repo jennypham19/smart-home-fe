@@ -1,417 +1,459 @@
-import { ReactNode, useCallback, useEffect, useState } from 'react';
-
-import {
-  Avatar,
-  Box,
-  Button,
-  LinearProgress,
-  Stack,
-  Typography,
-} from '@mui/material';
+import { ReactNode } from 'react';
+import { Box, Button, Chip, Stack, Typography } from '@mui/material';
 import Grid from '@mui/material/Grid2';
 import {
-  ArrowForward,
-  CheckCircle,
-  CheckCircleOutline,
-  HighlightOff,
-  NearMeOutlined,
-  QrCodeScannerOutlined,
+    Add,
+    AccessTime,
+    ArrowForward,
+    BarChart,
+    CheckCircleOutline,
+    Inventory2Outlined,
+    LocalShippingOutlined,
+    NearMe,
+    Replay,
+    WarningAmber,
+    WidgetsOutlined,
 } from '@mui/icons-material';
 
-import avatar1 from '@/assets/images/users/avatar-1.png';
-import { useNavigate } from 'react-router-dom';
-import { ROUTE_PATH } from '@/constants/routes';
-import useNotification from '@/hooks/useNotification';
-import { getAllProductionOrderWithStatus, sendApprovalOrderToManager } from '@/services/order-service';
-import { IOrder } from '@/types/order';
-import Backdrop from '@/components/Backdrop';
 import { C } from '@/constants/colors';
-import InformationProductionOrder from '../ProductionOrder/components/InformationProductionOrder';
+import CardDataDashboard from './components/CardDataDashboard';
+import { getExchangeOrderStatusColor, getExchangeOrderStatusLabel, getOrderStatusColor, getOrderStatusLabel } from '@/utils/labelEntoVni';
+import { ExchangeOrderStatus, OrderStatus } from '@/constants/status';
 
 /* ------------------------------------------------------------------ */
-/* Constant button type                          */
+/* Helpers                                                             */
 /* ------------------------------------------------------------------ */
-const TYPE_BUTTON = {
-  NHAP_THONG_TIN: 'nhap-thong-tin',
-  BAO_LOI: 'bao-loi',
-  GUI_DI: 'gui-di',
-  KIEM_TRA: 'kiem-tra'
-}
 
-type DeliveryStep = { name: string; done: boolean };
-type DeliveryOrder = {
-  id: string
-  code: string;
-  title: string;
-  steps: DeliveryStep[];
+// Nền mờ theo màu (dùng cho chip / tile icon)
+const soft = (hex: string, alpha = 0.15) => {
+    const h = hex.replace('#', '');
+    const r = parseInt(h.substring(0, 2), 16);
+    const g = parseInt(h.substring(2, 4), 16);
+    const b = parseInt(h.substring(4, 6), 16);
+    return `rgba(${r},${g},${b},${alpha})`;
 };
 
-const deliverySteps = (doneCount: number): DeliveryStep[] =>
-  [
-    'Tạo đơn giao hàng',
-    'Tài xế đến lấy hàng',
-    'Tài xế trên đường giao hàng',
-    'Tài xế giao thành công',
-  ].map((name, i) => ({ name, done: i < doneCount }));
+// Link "Xem tất cả →"
+const SeeAll = ({ onClick }: { onClick?: () => void }) => (
+    <Stack
+        direction="row"
+        alignItems="center"
+        spacing={0.5}
+        onClick={onClick}
+        sx={{ cursor: 'pointer', color: C.cyan, '&:hover': { opacity: 0.85 } }}
+    >
+        <Typography sx={{ fontSize: 14, color: 'inherit' }}>Xem tất cả</Typography>
+        <ArrowForward sx={{ fontSize: 16 }} />
+    </Stack>
+);
 
-const deliveryOrders: DeliveryOrder[] = [
-  // { id: 'dfsdfdsfdsf', code: 'DH_0001', title: 'Đơn hàng 01', steps: deliverySteps(1) },
-  // { id: 'dfsdfsdfdsfdsgfgfg', code: 'DH_0002', title: 'Đơn hàng 02', steps: deliverySteps(1) },
-  // { id: 'dfsdrerewerfdsfdsf', code: 'DH_0003', title: 'Đơn hàng 03', steps: deliverySteps(1) },
+// Chip trạng thái dạng pill mờ
+const StatusChip = ({ label, color, colorText }: { label: string; color: any, colorText?: any }) => (
+    <Chip
+        label={label}
+        color={color}
+        size="small"
+        sx={{
+            // bgcolor: soft(color, 0.18),
+            color: colorText,
+            fontWeight: 600,
+            fontSize: 13,
+            borderRadius: 999,
+            height: 26,
+        }}
+    />
+);
+
+// Khung card chung
+const Card = ({ children, sx }: { children: ReactNode; sx?: any }) => (
+    <Box
+        sx={{
+            bgcolor: C.surface,
+            border: `1px solid ${C.border}`,
+            borderRadius: 3,
+            p: { xs: 2, md: 2.5 },
+            height: '100%',
+            ...sx,
+        }}
+    >
+        {children}
+    </Box>
+);
+
+// Thanh phân đoạn nhiều màu dưới số liệu
+const SegmentBar = ({ segments }: { segments: { flex: number; color: string }[] }) => (
+    <Stack direction="row" spacing={0.5} sx={{ width: '100%' }}>
+        {segments.map((s, i) => (
+            <Box
+                key={i}
+                sx={{ flex: s.flex, height: 6, borderRadius: 999, bgcolor: s.color }}
+            />
+        ))}
+    </Stack>
+);
+
+/* ------------------------------------------------------------------ */
+/* Dữ liệu mẫu                                                         */
+/* ------------------------------------------------------------------ */
+
+const stats = [
+    {
+        label: 'Đơn sản xuất',
+        value: 4,
+        icon: <BarChart />,
+        color: C.blue,
+        caption: '3 chờ sản xuất · 1 đã sản xuất',
+        segments: [
+            { flex: 3, color: C.orange },
+            { flex: 1, color: C.green },
+        ],
+    },
+    {
+        label: 'Đơn giao nhận',
+        value: 12,
+        icon: <LocalShippingOutlined />,
+        color: C.orange,
+        caption: '1 chờ phê duyệt · 1 giao thất bại',
+        segments: [
+            { flex: 8, color: C.green },
+            { flex: 1, color: C.yellow },
+            { flex: 1, color: C.red },
+        ],
+    },
+    {
+        label: 'Đơn lưu trữ',
+        value: 2,
+        icon: <Inventory2Outlined />,
+        color: C.textMuted,
+        caption: 'Lưu trữ gần nhất 20/11/2026',
+        segments: [{ flex: 1, color: C.track }],
+    },
+    {
+        label: 'Sản phẩm',
+        value: 24,
+        icon: <WidgetsOutlined />,
+        color: C.green,
+        caption: '3 sắp hết hàng',
+        segments: [
+            { flex: 5, color: C.green },
+            { flex: 1, color: C.red },
+        ],
+    },
 ];
 
-/* ------------------------------------------------------------------ */
-/* Sub-components                                                      */
-/* ------------------------------------------------------------------ */
-const SectionHeader = ({ title, onNavigate }: { title: string, onNavigate: () => void }) => {
-    return (
-        <Stack
-            direction="row"
-            alignItems="center"
-            justifyContent="space-between"
-            sx={{ mb: 2 }}
-        >
-            <Typography sx={{ color: C.text, fontSize: { xs: 18, md: 20 }, fontWeight: 700 }}>
-            {title}
-            </Typography>
-            <Stack direction='row' sx={{ cursor: 'pointer' }} onClick={onNavigate}>
-                <Typography sx={{ color: '#fff '}}>Xem tất cả</Typography>
-                <ArrowForward sx={{ color: '#fff'}}/>
-            </Stack>
-        </Stack>
-    )
-};
+const tasks = [
+    {
+        icon: <CheckCircleOutline />,
+        color: C.green,
+        title: 'DH-0007 · Đơn hàng 01',
+        subtitle: 'Đã sản xuất 100%, chưa có đơn giao nhận',
+        actions: 'produce',
+    },
+    {
+        icon: <AccessTime />,
+        color: C.yellow,
+        title: 'GN-0001 · Đơn hàng 01',
+        subtitle: 'Đang chờ phê duyệt từ 10:45',
+        actions: 'detail',
+    },
+    {
+        icon: <WarningAmber />,
+        color: C.red,
+        title: '3 sản phẩm sắp hết hàng',
+        subtitle: 'Công tắc ATHENA 6 nút còn 12',
+        actions: 'product',
+    },
+];
 
-const CardShell = ({ children }: { children: ReactNode }) => (
-  <Box
-    sx={{
-      bgcolor: C.surface,
-      border: `1px solid ${C.border}`,
-      borderRadius: 3,
-      p: { xs: 2, md: 2.5 },
-      height: '100%',
-      display: 'flex',
-      flexDirection: 'column',
-    }}
-  >
-    {children}
-  </Box>
-);
+const recentProduction = [
+    { code: 'DH-0009', name: 'Đơn hàng 03', percent: 0, status: 'pending_production', color: C.yellow },
+    { code: 'DH-0008', name: 'Đơn hàng 02', percent: 0, status: 'pending_production', color: C.yellow },
+    { code: 'DH-0007', name: 'Đơn hàng 01', percent: 100, status: 'production_completed', color: C.green },
+];
 
-const CardHeader = ({
-  code,
-  title,
-  right,
-}: {
-  code: string;
-  title: string;
-  right?: ReactNode;
-}) => (
-  <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mb: 2 }}>
-    <Avatar src={avatar1} sx={{ width: 48, height: 48 }} />
-    <Box sx={{ flex: 1, minWidth: 0 }}>
-      <Typography noWrap sx={{ color: C.text, fontWeight: 700, fontSize: 16 }}>
-        {code}
-      </Typography>
-      <Typography noWrap sx={{ color: C.text, fontSize: 15 }}>
-        {title}
-      </Typography>
-    </Box>
-    {right}
-  </Stack>
-);
+const recentExchange = [
+    { code: 'GN-0001', name: 'Lê Thị Mai', sub: 'Viettel Post · giao 23/11/2026', status: 'pending_approval', color: C.yellow },
+    { code: 'GN-0000', name: 'Phạm Văn Long', sub: 'GHN · giao 18/11/2026', status: 'delivered', color: C.green },
+    { code: 'GN-0002', name: 'Đỗ Thu Hà', sub: 'GHN · giao 15/11/2026', status: 'delivery_failed', color: C.red },
+];
 
-const ActionButtons = ({
-  primaryLabel,
-  secondaryLabel,
-  primaryIcon,
-  secondaryIcon,
-  primaryDisabled = false,
-  typePrimary,
-  typeSecondary,
-  onHandle,
-  order
-}: {
-  primaryLabel: string;
-  secondaryLabel?: string;
-  primaryIcon: ReactNode;
-  secondaryIcon?: ReactNode;
-  primaryDisabled?: boolean;
-  typePrimary: string;
-  typeSecondary?: string;
-  order: IOrder;
-  onHandle: (type: string, order: IOrder) => void;
-}) => (
-  <Stack direction="row" spacing={1.5} sx={{ mt: 'auto', pt: 2 }}>
-    <Button
-      key={typePrimary}
-      onClick={() => onHandle(typePrimary, order)}
-      fullWidth
-      variant="contained"
-      startIcon={primaryIcon}
-      disabled={primaryDisabled}
-      sx={{
-        textTransform: 'none',
-        fontWeight: 600,
-        borderRadius: 2,
-        py: 1,
-        bgcolor: C.cyan,
-        color: '#fff',
-        '&:hover': { bgcolor: '#1FA3E0' },
-        '&.Mui-disabled': { bgcolor: 'rgba(255,255,255,0.12)', color: C.textMuted },
-      }}
-    >
-      {primaryLabel}
-    </Button>
-    {/* <Button
-      key={typeSecondary}
-      onClick={() => onHandle(typeSecondary, orderId)}
-      fullWidth
-      variant="outlined"
-      startIcon={secondaryIcon}
-      sx={{
-        textTransform: 'none',
-        fontWeight: 600,
-        borderRadius: 2,
-        py: 1,
-        color: C.text,
-        borderColor: C.border,
-        '&:hover': { borderColor: C.textMuted, bgcolor: 'rgba(255,255,255,0.04)' },
-      }}
-    >
-      {secondaryLabel}
-    </Button> */}
-  </Stack>
-);
+const recentArchive = [
+    { code: 'DH-0005 · Đơn hàng 00', sub: 'Lưu trữ 12/11/2026' },
+    { code: 'DH-0004 · Đơn hàng 0', sub: 'Lưu trữ 05/11/2026' },
+];
 
-// Thẻ đơn hàng sản xuất
-const ProductionCard = ({ order, onHandle }: { order: IOrder, onHandle: (type: string, order: IOrder) => void; }) => (
-  <CardShell>
-    <CardHeader
-      code={order.code}
-      title={order.name}
-      right={
-        <Typography sx={{ color: C.green, fontWeight: 700, fontSize: 18 }}>
-          {order.process}%
-        </Typography>
-      }
-    />
-
-    <LinearProgress
-      variant="determinate"
-      value={order.process}
-      sx={{
-        height: 8,
-        borderRadius: 999,
-        bgcolor: C.track,
-        mb: 2,
-        '& .MuiLinearProgress-bar': { bgcolor: C.green, borderRadius: 999 },
-      }}
-    />
-
-    <Stack direction='column' spacing={1.25}>
-      {order.products.map((item, i) => (
-        <Stack key={i} direction="row" alignItems="center" spacing={1.25}>
-          <CheckCircle sx={{ color: C.green, fontSize: 20 }} />
-          <Typography sx={{ color: C.text, fontSize: 14, flex: 1, minWidth: 0 }} noWrap>
-            {i + 1}. {item.name}
-          </Typography>
-          <Box
-            sx={{
-              minWidth: 28,
-              textAlign: 'center',
-              border: `1px solid ${C.border}`,
-              borderRadius: 1,
-              px: 0.75,
-              py: 0.25,
-              color: C.text,
-              fontSize: 13,
-            }}
-          >
-            {item.quantity}
-          </Box>
-        </Stack>
-      ))}
-    </Stack>
-
-    <ActionButtons
-      order={order}
-      typePrimary='nhap-thong-tin'
-      primaryLabel="Nhập thông tin"
-      primaryIcon={<NearMeOutlined sx={{ fontSize: 18 }} />}
-      onHandle={onHandle}
-    />
-  </CardShell>
-);
-
-const DeliveryStepper = ({ steps }: { steps: DeliveryStep[] }) => (
-  <Stack direction="row" alignItems="center" sx={{ mb: 2 }}>
-    {steps.map((step, i) => (
-      <Stack key={i} direction="row" alignItems="center" sx={{ flex: i === steps.length - 1 ? 0 : 1 }}>
-        <Box
-          sx={{
-            width: 24,
-            height: 24,
-            borderRadius: '50%',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            bgcolor: step.done ? C.green : C.track,
-            flexShrink: 0,
-          }}
-        >
-          <CheckCircle sx={{ color: '#fff', fontSize: 16 }} />
-        </Box>
-        {i !== steps.length - 1 && (
-          <Box
-            sx={{
-              flex: 1,
-              mx: 0.5,
-              borderTop: `2px dashed ${C.border}`,
-            }}
-          />
-        )}
-      </Stack>
-    ))}
-  </Stack>
-);
-
-// Thẻ đơn hàng giao nhận
-const DeliveryCard = ({ order, onHandle }: { order: DeliveryOrder, onHandle: (type: string, order: IOrder) => void; }) => (
-  <CardShell>
-    <CardHeader code={order.code} title={order.title} />
-
-    <DeliveryStepper steps={order.steps} />
-
-    <Stack direction='column' spacing={1.25}>
-      {order.steps.map((step, i) => (
-        <Stack key={i} direction="row" alignItems="center" spacing={1.25}>
-          {step.done ? (
-            <CheckCircle sx={{ color: C.green, fontSize: 20 }} />
-          ) : (
-            <CheckCircleOutline sx={{ color: C.textMuted, fontSize: 20 }} />
-          )}
-          <Typography sx={{ color: C.text, fontSize: 14 }}>
-            {i + 1}. {step.name}
-          </Typography>
-        </Stack>
-      ))}
-    </Stack>
-
-    {/* <ActionButtons
-      order={order}
-      typePrimary='gui-di'
-      typeSecondary='kiem-tra'
-      primaryLabel="Gửi đi"
-      secondaryLabel="Kiểm tra"
-      primaryIcon={<NearMeOutlined sx={{ fontSize: 18 }} />}
-      secondaryIcon={<QrCodeScannerOutlined sx={{ fontSize: 18 }} />}
-      onHandle={onHandle}
-    /> */}
-  </CardShell>
-);
+const lowStock = [
+    { name: 'Công tắc ATHENA 6 nút', sku: 'SKU 023568 · Fuji', left: 'Còn 12', color: C.red },
+    { name: 'Camera FPT SE2S', sku: 'SKU 018204', left: 'Còn 20', color: C.yellow },
+];
 
 /* ================================================================== */
 const DashboardApplicationEmployee = () => {
-  const navigate = useNavigate()
-  const notify = useNotification();
-  const [productionOrders, setProductionOrders] = useState<IOrder[]>([])
-  const [order, setOrder] = useState<IOrder | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [openTypeOrder, setOpenTypeOrder] = useState<{ open: boolean, type: string }>({ open: false, type: ''})
+    return (
+        <Box sx={{ bgcolor: C.bg, minHeight: '100%', p: { xs: 2, sm: 3, md: 4 } }}>
+            {/* ------------------- Header ------------------- */}
+            <Stack
+                direction={{ xs: 'column', sm: 'row' }}
+                justifyContent="space-between"
+                alignItems={{ xs: 'flex-start', sm: 'flex-start' }}
+                spacing={2}
+                sx={{ mb: 3 }}
+            >
+                <Box>
+                    <Typography sx={{ color: C.text, fontSize: { xs: 24, md: 30 }, fontWeight: 700 }}>
+                        Tổng quan
+                    </Typography>
+                    <Typography sx={{ color: C.textMuted, fontSize: 14 }}>Thứ Hai, 23/11/2026</Typography>
+                </Box>
+                <Button
+                    variant="contained"
+                    startIcon={<Add />}
+                    sx={{
+                        textTransform: 'none',
+                        fontWeight: 600,
+                        borderRadius: 2,
+                        bgcolor: C.cyan,
+                        color: C.text,
+                        px: 2.5,
+                        '&:hover': { bgcolor: C.base },
+                    }}
+                >
+                    Tạo đơn hàng mới
+                </Button>
+            </Stack>
 
-  const fetchDashboardData = useCallback(async () => {
-    setLoading(true)
-    try {
-      const [
-        productionOrderResponse,
-        // exchangeOrderResponse
-      ] = await Promise.all([
-        getAllProductionOrderWithStatus(),
-        // getAllExchangeOrderWithStatus()
-      ]);
+            {/* ------------------- Stat cards ------------------- */}
+            <Grid container spacing={{ xs: 2, md: 2.5 }} sx={{ mb: 3 }}>
+                {stats.map((s) => (
+                    <Grid key={s.label} size={{ xs: 12, sm: 6, lg: 3 }}>
+                        <Card>
+                            <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
+                                <Box
+                                    sx={{
+                                        width: 40,
+                                        height: 40,
+                                        borderRadius: 2,
+                                        bgcolor: soft(s.color, 0.15),
+                                        color: s.color,
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                    }}
+                                >
+                                    {s.icon}
+                                </Box>
+                                <SeeAll />
+                            </Stack>
+                            <Typography sx={{ color: C.textMuted, fontSize: 14 }}>{s.label}</Typography>
+                            <Typography sx={{ color: C.text, fontSize: 34, fontWeight: 700, lineHeight: 1.2, mb: 1.5 }}>
+                                {s.value}
+                            </Typography>
+                            <SegmentBar segments={s.segments} />
+                            <Typography sx={{ color: C.textMuted, fontSize: 13, mt: 1 }}>{s.caption}</Typography>
+                        </Card>
+                    </Grid>
+                ))}
+            </Grid>
 
-      setProductionOrders(productionOrderResponse?.data || []);
-      // setExchangeOrders(exchangeOrderResponse?.data || []);
+            {/* ------------------- Cần xử lý ------------------- */}
+            <Card sx={{ mb: 3, borderColor: soft(C.cyan, 0.25) }}>
+                <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 2 }}>
+                    <Typography sx={{ color: C.text, fontSize: 18, fontWeight: 700 }}>Cần xử lý</Typography>
+                    <Chip
+                        label="3"
+                        size="small"
+                        sx={{ bgcolor: soft(C.yellow, 0.2), color: C.yellow, fontWeight: 700, height: 22 }}
+                    />
+                    <Typography sx={{ color: C.textMuted, fontSize: 14 }}>Việc đang chờ bạn</Typography>
+                </Stack>
 
-    } catch (error) {
-      console.error("Failed to fetch dashboard data:", error);
+                <Stack direction='column' divider={<Box sx={{ height: 1, bgcolor: C.border }} />} spacing={0}>
+                    {tasks.map((t, i) => (
+                        <Stack
+                            key={i}
+                            direction={{ xs: 'column', sm: 'row' }}
+                            justifyContent="space-between"
+                            alignItems={{ xs: 'flex-start', sm: 'center' }}
+                            spacing={1.5}
+                            sx={{ py: 1.75 }}
+                        >
+                            <Stack direction="row" spacing={1.5} alignItems="center" sx={{ minWidth: 0 }}>
+                                <Box
+                                    sx={{
+                                        width: 36,
+                                        height: 36,
+                                        flexShrink: 0,
+                                        borderRadius: 2,
+                                        bgcolor: soft(t.color, 0.15),
+                                        color: t.color,
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                    }}
+                                >
+                                    {t.icon}
+                                </Box>
+                                <Box sx={{ minWidth: 0 }}>
+                                    <Typography sx={{ color: C.text, fontSize: 15, fontWeight: 600 }}>{t.title}</Typography>
+                                    <Typography sx={{ color: C.textMuted, fontSize: 13 }}>{t.subtitle}</Typography>
+                                </Box>
+                            </Stack>
 
-      notify({
-        severity: 'error',
-        message: 'Tải dữ liệu dashboard thất bại'
-      });
-    } finally {
-      setLoading(false)
-    }
-  }, [notify]);
+                            <Stack
+                                direction="row"
+                                spacing={1}
+                                sx={{ flexShrink: 0, width: { xs: '100%', sm: 'auto' } }}
+                                justifyContent={{ xs: 'flex-start', sm: 'flex-end' }}
+                            >
+                                {t.actions === 'produce' && (
+                                    <>
+                                        <Button
+                                            variant="contained"
+                                            startIcon={<NearMe />}
+                                            sx={{
+                                                textTransform: 'none',
+                                                fontWeight: 600,
+                                                borderRadius: 2,
+                                                bgcolor: C.cyan,
+                                                color: C.text,
+                                                '&:hover': { bgcolor: C.base },
+                                            }}
+                                        >
+                                            Nhập thông tin
+                                        </Button>
+                                        <Button
+                                            variant="outlined"
+                                            startIcon={<Inventory2Outlined />}
+                                            sx={{ textTransform: 'none', borderRadius: 2, color: C.textMuted, borderColor: C.border }}
+                                        >
+                                            Lưu trữ
+                                        </Button>
+                                    </>
+                                )}
+                                {t.actions === 'detail' && (
+                                    <Button
+                                        variant="outlined"
+                                        sx={{ textTransform: 'none', borderRadius: 2, color: C.text, borderColor: C.border }}
+                                    >
+                                        Xem chi tiết
+                                    </Button>
+                                )}
+                                {t.actions === 'product' && (
+                                    <Button
+                                        variant="outlined"
+                                        sx={{ textTransform: 'none', borderRadius: 2, color: C.text, borderColor: C.border }}
+                                    >
+                                        Xem sản phẩm
+                                    </Button>
+                                )}
+                            </Stack>
+                        </Stack>
+                    ))}
+                </Stack>
+            </Card>
 
-  useEffect(() => {
-    fetchDashboardData();
-  }, [fetchDashboardData]);
+            {/* ------------------- Section cards ------------------- */}
+            <Grid container spacing={{ xs: 2, md: 2.5 }}>
+                {/* Đơn sản xuất gần đây */}
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <CardDataDashboard
+                    onClick={() => {}}
+                    title='Đơn sản xuất gần đây'
+                  >
+                    {recentProduction.map((o) => {
+                      const colorText = (o.status === OrderStatus.PENDING_PRODUCTION || o.status === OrderStatus.PENDING_MANAGER_APPROVAL) ? '#000' : '#fff'
+                      return(
+                        <Stack key={o.code} direction='row' alignItems='center' spacing={2}>
+                          <Typography sx={{ color: C.text, fontSize: 14, fontWeight: 700, width: 70, flexShrink: 0 }}>
+                            {o.code}
+                          </Typography>
+                          <Typography sx={{ color: C.textMuted, fontSize: 14, width: 90, flexShrink: 0 }} noWrap>
+                            {o.name}
+                          </Typography>
+                          <Box sx={{ flex: 1, minWidth: 40, height: 6, borderRadius: 999, bgcolor: C.track, overflow: 'hidden'}}>
+                            <Box sx={{ width: `${o.percent}%`, height: '100%', bgcolor: o.color }}/>
+                          </Box>
+                          <Typography sx={{ color: C.textMuted, fontSize: 13, width: 40, textAlign: 'right', flexShrink: 0 }}>
+                            {o.percent}%
+                          </Typography>
+                          <Box sx={{ flexShrink: 0 }}>
+                            <StatusChip label={getOrderStatusLabel(o.status)} color={getOrderStatusColor(o.status).color} colorText={colorText} />
+                          </Box>
+                        </Stack>
+                    )
+                    })}
+                  </CardDataDashboard>
+                </Grid>
 
-  const onHandlePrimaryButton = (type: string, order: IOrder) => {
-    if(order === null) return;
-    setOrder(order);
-    switch (type) {
-      case TYPE_BUTTON.NHAP_THONG_TIN:
-        setOpenTypeOrder({ open: true, type: TYPE_BUTTON.NHAP_THONG_TIN })
-        break;
-      case TYPE_BUTTON.BAO_LOI:
-        // Xử lý báo lỗi
-        break;
+                {/* Đơn giao nhận gần đây */}
+                <Grid size={{ xs: 12, md: 6 }}>
+                    <CardDataDashboard title='Đơn giao nhận gần đây' onClick={() => {}}>
+                        <Stack direction='column' spacing={2}>
+                            {recentExchange.map((o) => {
+                              const colorText = (o.status === ExchangeOrderStatus.PENDING_APPROVAL || o.status === ExchangeOrderStatus.AWAITING_PICKUP) ? '#000' : '#fff'
+                              return (
+                                <Stack key={o.code} direction="row" alignItems="center" spacing={2}>
+                                    <Typography sx={{ color: C.text, fontSize: 14, fontWeight: 700, width: 70, flexShrink: 0 }}>
+                                        {o.code}
+                                    </Typography>
+                                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                                        <Typography sx={{ color: C.text, fontSize: 14, fontWeight: 600 }} noWrap>{o.name}</Typography>
+                                        <Typography sx={{ color: C.textMuted, fontSize: 13 }} noWrap>{o.sub}</Typography>
+                                    </Box>
+                                    <Box sx={{ flexShrink: 0 }}>
+                                        <StatusChip colorText={colorText} label={getExchangeOrderStatusLabel(o.status)} color={getExchangeOrderStatusColor(o.status).color} />
+                                    </Box>
+                                </Stack>
+                              )
+                            })}
+                        </Stack>
+                    </CardDataDashboard>
+                </Grid>
 
-      case TYPE_BUTTON.GUI_DI:
-        // Xử lý gửi đi
-        break;
+                {/* Đơn lưu trữ gần đây */}
+                <Grid size={{ xs: 12, md: 6 }}>
+                    <CardDataDashboard title='Đơn lưu trữ gần đây' onClick={() => {}}>
+                        <Stack direction='column' spacing={1.5}>
+                            {recentArchive.map((o) => (
+                                <Stack key={o.code} direction="row" justifyContent="space-between" alignItems="center" spacing={2}>
+                                    <Box sx={{ minWidth: 0 }}>
+                                        <Typography sx={{ color: C.text, fontSize: 14, fontWeight: 600 }} noWrap>{o.code}</Typography>
+                                        <Typography sx={{ color: C.textMuted, fontSize: 13 }} noWrap>{o.sub}</Typography>
+                                    </Box>
+                                    <Button
+                                        variant="outlined"
+                                        startIcon={<Replay sx={{ transform: 'scaleX(-1)' }} />}
+                                        sx={{ textTransform: 'none', borderRadius: 2, color: C.text, borderColor: C.border, flexShrink: 0 }}
+                                    >
+                                        Khôi phục
+                                    </Button>
+                                </Stack>
+                            ))}
+                        </Stack>
+                    </CardDataDashboard>
+                </Grid>
 
-      case TYPE_BUTTON.KIEM_TRA:
-        // Xử lý kiểm tra
-        break;
-    }
-  }
-
-
-  // Phần xử lý và gọi api của các button
-
-
-  return (
-    <Box
-      sx={{
-        bgcolor: C.bg,
-        minHeight: '100%',
-        p: { xs: 2, sm: 3, md: 4 },
-      }}
-    >
-      {loading && <Backdrop open={loading} />}
-      {/* Đơn hàng đã sản xuất */}
-      <SectionHeader title="Đơn hàng đã sản xuất" onNavigate={() => navigate(`${ROUTE_PATH.MANAGE}/${ROUTE_PATH.MANAGE_PRODUCTION_ORDER}`)} />
-      <Grid container spacing={{ xs: 2, md: 3 }} sx={{ mb: 4 }}>
-        {productionOrders.slice(0,3).map((order) => (
-          <Grid key={order.code} size={{ xs: 12, sm: 6, md: 4 }}>
-            <ProductionCard order={order} onHandle={onHandlePrimaryButton} />
-          </Grid>
-        ))}
-      </Grid>
-
-      {/* Đơn hàng giao nhận gần đây */}
-      <SectionHeader title="Đơn hàng giao nhận gần đây" onNavigate={() => navigate(`${ROUTE_PATH.MANAGE}/${ROUTE_PATH.MANAGE_EXCHANGE_ORDER}`)} />
-      <Grid container spacing={{ xs: 2, md: 3 }}>
-        {deliveryOrders.map((order) => (
-          <Grid key={order.code} size={{ xs: 12, sm: 6, md: 4 }}>
-            <DeliveryCard order={order} onHandle={onHandlePrimaryButton}/>
-          </Grid>
-        ))}
-      </Grid>
-      {openTypeOrder.open && openTypeOrder.type === TYPE_BUTTON.NHAP_THONG_TIN && order && (
-        <InformationProductionOrder
-          open={openTypeOrder.open}
-          onClose={() => setOpenTypeOrder({ open: false, type: TYPE_BUTTON.NHAP_THONG_TIN })}
-          order={order}
-        />
-      )}
-    </Box>
-  );
+                {/* Sản phẩm sắp hết hàng */}
+                <Grid size={{ xs: 12, md: 6 }}>
+                    <CardDataDashboard title='Sản phẩm sắp hết hàng' onClick={() => {}}>
+                        <Stack direction='column' spacing={1.5}>
+                            {lowStock.map((p) => (
+                                <Stack key={p.sku} direction="row" justifyContent="space-between" alignItems="center" spacing={2}>
+                                    <Box sx={{ minWidth: 0 }}>
+                                        <Typography sx={{ color: C.text, fontSize: 14, fontWeight: 600 }} noWrap>{p.name}</Typography>
+                                        <Typography sx={{ color: C.textMuted, fontSize: 13 }} noWrap>{p.sku}</Typography>
+                                    </Box>
+                                    <Box sx={{ flexShrink: 0 }}>
+                                        <StatusChip label={p.left} colorText={p.color} color='default' />
+                                    </Box>
+                                </Stack>
+                            ))}
+                        </Stack>
+                    </CardDataDashboard>
+                </Grid>
+            </Grid>
+        </Box>
+    );
 };
 
 export default DashboardApplicationEmployee;
