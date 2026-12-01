@@ -29,7 +29,7 @@ const DialogHeader = (props: Props) => {
             background: '#f5f5f5',
             borderRadius: '50%',
             fontSize: 45,
-            color: '#7c7d7f',
+            color: C.text,
           }}
         />
       )}

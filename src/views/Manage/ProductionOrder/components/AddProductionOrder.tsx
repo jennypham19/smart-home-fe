@@ -208,7 +208,7 @@ const AddProductionOrder = (props: AddProductionOrderProps) => {
             sx={{ bgcolor: C.card }}
             isActiveHeader={false}
             isActiveFooter={false}
-            dialogContentHeight={700}
+            dialogContentHeight={'auto'}
             // Khi nội dung tràn height và xuất hiện scroll: nền paper theo C.card + thu nhỏ thanh cuộn
             PaperProps={{
                 sx: {

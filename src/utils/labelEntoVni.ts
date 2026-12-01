@@ -68,11 +68,12 @@ export const getExchangeOrderStatusColor = (status: string | null) => {
     case ExchangeOrderStatus.AWAITING_PICKUP:
       return { color: 'warning' as const };
 
-    case ExchangeOrderStatus.DELIVERED: 
+    case ExchangeOrderStatus.OUT_OF_DELIVERY: 
     case ExchangeOrderStatus.PICKED_UP: 
       return { color: 'primary' as const}
 
-    case ExchangeOrderStatus.OUT_OF_DELIVERY:
+    case ExchangeOrderStatus.DELIVERED:
+    case ExchangeOrderStatus.MANAGER_APPROVED:
       return { color: 'success' as const };
 
     default:

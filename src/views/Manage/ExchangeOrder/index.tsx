@@ -1,4 +1,4 @@
-import { ReactNode, useState } from 'react';
+import { ReactNode, useMemo, useState } from 'react';
 
 import {
   Avatar,
@@ -24,6 +24,7 @@ import {
   EditOutlined,
   FilterList,
   HighlightOff,
+  LocalShippingOutlined,
   NearMeOutlined,
   QrCodeScannerOutlined,
   Search,
@@ -45,6 +46,9 @@ import SearchTextBox from '../components/SearchTextBox';
 import { useDataList } from '@/hooks/useDataList';
 import TableActionButton from '../components/TableActionButton';
 import { ExchangeOrderStatus } from '@/constants/status';
+import ViewExchangeOrder from './components/ViewExchangeOrder';
+import useWebSocket from '@/hooks/useWebSocket';
+import StatusExchangeOrder from './components/StatusExchangeOrder';
 
 /* ------------------------------------------------------------------ */
 /* Palette                                                             */
@@ -263,6 +267,8 @@ const DeliveryCard = ({ order }: { order: DeliveryOrder }) => (
 
 /* ================================================================== */
 const ExchangeOrder = () => {
+  const [openExchangeOrder, setOpenExchangeOrder] = useState<{ open: boolean, type: string }>({ open: false, type: '' });
+  const [exchangeOrder, setExchangeOrder] = useState<IExchangeOrder | null>(null);
   const {
     listData: exchangeOrderWithPendingApproval
   } = useFetchData<IExchangeOrder>((params) => getListExchangeOrderWithPendingApproval(params), 3)
@@ -276,8 +282,44 @@ const ExchangeOrder = () => {
     searchTerm,
     handlePageChange,
     handleSearch,
-    total
+    total,
+    setListData: setListExchangeOrdersWithStatus
   } = useDataList<IExchangeOrder>((params) => getListExchangeOrders(params), 5)
+
+    // Realtime: BE broadcast { event, data } qua ws://<host>/ws (không cần token)
+    useWebSocket({
+        path: "/ws",
+        withToken: false,
+        onMessage: (msg) => {
+        // BE gửi event 'production_orders:updated' kèm snapshot { data, statusCounts } ở msg.data
+        if (msg?.event === "exchange_orders_sale:updated" && msg.data) {
+            setListExchangeOrdersWithStatus(msg.data.data as IExchangeOrder[])
+        }
+        // event 'connected' và các event khác: bỏ qua
+        },
+    });
+
+  const handleOpenExchangeOrder = (type: string, order: IExchangeOrder | null) => {
+    setOpenExchangeOrder({ open: true, type });
+    setExchangeOrder(order);
+  }
+
+  const handleCloseExchangeOrder = () => {
+    setOpenExchangeOrder({ open: false, type: '' });
+    setExchangeOrder(null);
+  }
+
+  // Lấy order "sống" từ list theo id để dialog cập nhật realtime theo websocket.
+  // Khi list bị thay bởi ws, order này đổi theo -> deliveryStatus trong dialog tự cập nhật.
+  // Nếu order không còn trong list (bị lọc ra) thì fallback về snapshot đang giữ.
+  const liveExchangeOrder = useMemo(() => {
+    if (!exchangeOrder) return null;
+    return (
+      exchangeOrders.find((o) => o.id === exchangeOrder.id) ||
+      exchangeOrderWithPendingApproval.find((o) => o.id === exchangeOrder.id) ||
+      exchangeOrder
+    );
+  }, [exchangeOrder, exchangeOrders, exchangeOrderWithPendingApproval]);
 
   return (
     <Box sx={{ bgcolor: C.bg, minHeight: '100%', p: { xs: 2, sm: 3, md: 4 } }}>
@@ -301,7 +343,7 @@ const ExchangeOrder = () => {
                 <Stack direction='row' spacing={1}>
                   <IconButton
                     tooltip='Xem chi tiết'
-                    handleFunt={() => {}}
+                    handleFunt={() => handleOpenExchangeOrder('view', order)}
                     icon={<Visibility sx={{ color: C.text }}/>}
                     border={`1px solid ${C.border}`}
                     width={32}
@@ -309,7 +351,7 @@ const ExchangeOrder = () => {
                   />
                   <IconButton
                     tooltip='Chỉnh sửa'
-                    handleFunt={() => {}}
+                    handleFunt={() => handleOpenExchangeOrder('edit', order)}
                     icon={<Edit sx={{ color: C.text }}/>}
                     border={`1px solid ${C.border}`}
                     width={32}
@@ -386,8 +428,9 @@ const ExchangeOrder = () => {
                   </TableCell>
                   <TableCell align="center" sx={{ borderColor: C.border }}>
                     <Stack direction="row" spacing={1} justifyContent="center">
-                      <TableActionButton toolTip='Xem chi tiết' onHandleOpenButton={() => {}} icon={<VisibilityOutlined fontSize="small" />} />
-                      {row.deliveryStatus === ExchangeOrderStatus.PENDING_APPROVAL && (<TableActionButton toolTip='Chỉnh sửa' onHandleOpenButton={() => {}} icon={<EditOutlined fontSize="small" />} />)}
+                      <TableActionButton toolTip='Xem chi tiết' onHandleOpenButton={() => handleOpenExchangeOrder('view', row)} icon={<VisibilityOutlined fontSize="small" />} />
+                      <TableActionButton toolTip='Xem trạng thái giao hàng' onHandleOpenButton={() => handleOpenExchangeOrder('status', row)} icon={<LocalShippingOutlined fontSize="small" />} />
+                      {row.deliveryStatus === ExchangeOrderStatus.PENDING_APPROVAL && (<TableActionButton toolTip='Chỉnh sửa' onHandleOpenButton={() => handleOpenExchangeOrder('edit', row)} icon={<EditOutlined fontSize="small" />} />)}
                     </Stack>
                   </TableCell>
                 </TableRow>
@@ -418,6 +461,20 @@ const ExchangeOrder = () => {
           />
         </Stack>
       </Box>
+      {openExchangeOrder.open && openExchangeOrder.type === 'view' && liveExchangeOrder && (
+        <ViewExchangeOrder
+          open={openExchangeOrder.open}
+          exchangeOrder={liveExchangeOrder}
+          onClose={handleCloseExchangeOrder}
+        />
+      )}
+      {openExchangeOrder.open && openExchangeOrder.type === 'status' && liveExchangeOrder && (
+        <StatusExchangeOrder
+          open={openExchangeOrder.open}
+          exchangeOrder={liveExchangeOrder}
+          onClose={handleCloseExchangeOrder}
+        />
+      )}
     </Box>
   );
 };
