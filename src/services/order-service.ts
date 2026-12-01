@@ -88,6 +88,32 @@ export const getOrdersWithStatus = async(getParams: GetParams) : Promise<HttpRes
   }
 }
 
+// Lấy danh sách đơn hàng giao nhận theo trạng thái đã duyệt, chờ lấy hàng, đã lấy hàng, đang giao, đã giao, giao thành công, bị từ chối
+export const getExchangeOrdersWithStatus = async(getParams: GetParams) : Promise<HttpResponse<PaginatedResponse<IExchangeOrder>>>=> {
+  const url = `${prefix}/list-exchange-orders-with-status`;
+  const params: Record<string, any> = {
+    page: getParams.page,
+    limit: getParams.limit,
+  }
+  if(getParams.searchTerm && getParams.searchTerm.trim()) {
+    params.searchTerm = getParams.searchTerm
+  };
+  if(getParams.status !== 'all'){
+    params.status = getParams.status
+  };
+  const response = await HttpClient.get<{
+    success: boolean,
+    message: string,
+    data: PaginatedResponse<IExchangeOrder>
+  }>(url, { params });
+  
+  if(response.data && response.success && response.data){
+    return response;
+  }else{
+    throw new Error(response.message || 'Failed to fetch list user');
+  }
+}
+
 // Lấy danh sách chờ tiếp nhận
 export const getReceivedOrders = async(getParams: GetParams) : Promise<HttpResponse<PaginatedResponse<IOrder>>>=> {
   const url = `${prefix}/list-received-orders`;

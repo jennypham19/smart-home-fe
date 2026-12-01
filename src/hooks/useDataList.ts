@@ -83,6 +83,7 @@ export const useDataList = <T>(
         page,
         rowsPerPage,
         fetchData,
-        setLoading
+        setLoading,
+        setListData,
     }
 }

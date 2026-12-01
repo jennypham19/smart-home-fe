@@ -12,11 +12,15 @@ import CustomPagination from "@/components/Pagination/CustomPagination";
 import useNotification from "@/hooks/useNotification";
 import useAuth from "@/hooks/useAuth";
 import ExchangeOrderCard from "../ExchangeOrder/components/ExchangeOrderCard";
+import { useState } from "react";
+import ViewExchangeOrder from "../ExchangeOrder/components/ViewExchangeOrder";
 
 // ReceivedOrders - Đơn tiếp nhận
 const ReceivedExchangeOrders = () => {
     const notify = useNotification();
     const { profile } = useAuth();
+    const [viewExchangeOrder, setViewExchangeOrder] = useState<boolean>(false);
+    const [exchangeOrder, setExchangeOrder] = useState<IExchangeOrder | null>(null);
     const {
         listData,
         loading,
@@ -57,6 +61,16 @@ const ReceivedExchangeOrders = () => {
             setLoading(false)
         }
     }
+
+    const handleViewExchangeOrder = (exchangeOrder: IExchangeOrder) => {
+        setExchangeOrder(exchangeOrder);
+        setViewExchangeOrder(true);
+    }
+
+    const handleCloseViewExchangeOrder = () => {
+        setExchangeOrder(null);
+        setViewExchangeOrder(false);
+    }
     return(
         <Page title="Đơn tiếp nhận">
             <Box sx={{ bgcolor: C.bg, minHeight: '100%', p: { xs: 2, sm: 3, md: 4 } }}>
@@ -86,6 +100,18 @@ const ReceivedExchangeOrders = () => {
                                     <ExchangeOrderCard
                                         exchangeOrder={order}
                                     >
+                                        <Button
+                                            onClick={() => handleViewExchangeOrder(order)}
+                                            fullWidth
+                                            sx={{
+                                                textTransform: 'none',
+                                                fontWeight: 600,
+                                                borderRadius: 2,
+                                                py: 1,                                               
+                                            }}
+                                        >
+                                            Xem chi tiết
+                                        </Button>
                                         {!order.assignedTo && (
                                             <Button
                                                 onClick={() => handleReceivedOrder(order.id)}
@@ -116,6 +142,13 @@ const ReceivedExchangeOrders = () => {
                     </>
                 )}
             </Box>
+            {viewExchangeOrder && exchangeOrder && (
+                <ViewExchangeOrder
+                    open={viewExchangeOrder}
+                    exchangeOrder={exchangeOrder}
+                    onClose={handleCloseViewExchangeOrder}
+                />
+            )}
         </Page>
     )
 }

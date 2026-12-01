@@ -39,6 +39,7 @@ const EditProductionOrder = (props: EditProductionOrderProps) => {
             const response = order.products
             setProducts(
                 response.map((item) => ({
+                    id: item.id,
                     skuCode: item.skuCode,
                     name: item.name,
                     quantity: String(item.quantity),
@@ -78,7 +79,7 @@ const EditProductionOrder = (props: EditProductionOrderProps) => {
             setProducts(prev => {
                 const next = [...prev];
                 if (n > prev.length) {
-                    for (let i = prev.length; i < n; i++) next.push({ skuCode: '', name: '', quantity: '', description: '' });
+                    for (let i = prev.length; i < n; i++) next.push({ id: '', skuCode: '', name: '', quantity: '', description: '' });
                 } else {
                     next.length = n;
                 }
@@ -108,10 +109,10 @@ const EditProductionOrder = (props: EditProductionOrderProps) => {
     const handleProductSelect = (name: string, value: any) => {
         const [, idxStr] = name.split('_');
         const index = Number(idxStr);
-        const selected = allProducts.find(p => p.skuCode === value);
+        const selected = allProducts.find(p => p.id === value);
         setProducts(prev => prev.map((p, i) => (
             i === index
-                ? { ...p, skuCode: value ?? '', name: selected?.name ?? '' }
+                ? { ...p, id: selected?.id ?? '', skuCode: selected?.skuCode ?? '', name: selected?.name ?? '' }
                 : p
         )));
     }
@@ -169,7 +170,7 @@ const EditProductionOrder = (props: EditProductionOrderProps) => {
             sx={{ bgcolor: C.card }}
             isActiveHeader={false}
             isActiveFooter={false}
-            dialogContentHeight={550}
+            dialogContentHeight={'auto'}
             // Khi nội dung tràn height và xuất hiện scroll: nền paper theo C.card + thu nhỏ thanh cuộn
             PaperProps={{
                 sx: {
