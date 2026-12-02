@@ -6,6 +6,15 @@ import { getTranslation } from '@/utils/getTranslation';
 export const DateFormat = 'DD/MM/YYYY';
 export const DateTimeFormat = 'DD/MM/YYYY, HH:mm';
 export const ISOFormat = 'YYYY-MM-DDTHH:mm:ss[Z]';
+export const days = [
+    'Chủ nhật',
+    'Thứ 2',
+    'Thứ 3',
+    'Thứ 4',
+    'Thứ 5',
+    'Thứ 6',
+    'Thứ 7'
+];
 
 const t = getTranslation('date');
 

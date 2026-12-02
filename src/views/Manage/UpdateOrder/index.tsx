@@ -247,7 +247,7 @@ const UpdateOrder = () => {
         onMessage: (msg) => {
         // BE gửi event 'production_orders:updated' kèm snapshot { data, statusCounts } ở msg.data
         if (msg?.event === "exchange_orders_awaiting_pickup:updated" && msg.data) {
-            setListData(msg.data.data as IExchangeOrder[])
+            fetchData(page, rowsPerPage)
         }
         // event 'connected' và các event khác: bỏ qua
         },

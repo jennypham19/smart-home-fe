@@ -7,6 +7,35 @@ import { BodyPayload, IExchangeOrder, IOrder, OrderPayload } from '@/types/order
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api'; 
 const prefix = `${API_BASE_URL}/api/orders`;
 
+export interface IOrdersDashboardResponse {
+    date: string;
+    order: {
+      orders: IOrder[],
+      total: number
+    },
+    exchangeOrder: {
+      exchangeOrders: IExchangeOrder[],
+      total: number
+    }
+}
+
+export interface TotalOrdersAndExchangeOrdersResponse {
+  month: string, // tháng đang xem (YYYY-MM, giờ VN)
+  order: {
+    approved: number,
+    rejected: number
+  },
+  exchange: {
+    approved: number,
+    rejected: number
+  },
+  total: {
+    approved: number,
+    rejected: number,
+    all: number
+  }
+}
+
 // API sinh mã đơn hàng
 export const handleGenerateOrderCode = () => {
   return HttpClient.get<HttpResponse<{success: boolean, data: any}>>(`${prefix}/generate-order-code`);
@@ -232,6 +261,16 @@ export const getListExchangeOrdersWithAwaitingPickup = async(getParams: GetParam
 // Lấy toàn bộ đơn hàng theo trạng thái pending_manager_approval cho role quản lý (không phân trang)
 export const getOrdersWithStatusPendingManagerApproval = () => {
   return HttpClient.get<any, HttpResponse<IOrder[]>>(`${prefix}/orders-with-status-pending-manager-approval`)
+}
+
+// Lấy danh sách đơn hàng sản xuất theo ngày hiện tại để phục vụ dashboard (không phân trang)
+export const getOrdersWithStatusForDashboard = (date: string) => {
+  return HttpClient.get<any, HttpResponse<IOrdersDashboardResponse>>(`${prefix}/list-orders-for-dashboard?date=${date}`);
+}
+
+// Lấy tổng số lượng đơn sản xuất + đơn giao nhận đã duyệt/bị từ chối theo tháng hiện tại để phục vụ dashboard 
+export const getTotalOrdersAndExchangeOrdersForDashboard = (date: string) => {
+  return HttpClient.get<any, HttpResponse<TotalOrdersAndExchangeOrdersResponse>>(`${prefix}/total-orders-and-exchange-orders-for-dashboard?date=${date}`)
 }
 
 // Lấy danh sách đơn hàng cho nhân viên sản xuất: nhóm theo 3 trạng thái + tổng số lượng từng trạng thái

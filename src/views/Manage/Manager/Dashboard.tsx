@@ -1,9 +1,9 @@
-import { C } from "@/constants/colors";
+import { C, soft } from "@/constants/colors";
 import useNotification from "@/hooks/useNotification";
-import { approvedByManager, getOrdersWithStatusPendingManagerApproval } from "@/services/order-service";
-import { IOrder } from "@/types/order";
-import { ArrowForward, CheckCircle, CheckCircleOutline, HighlightOff, NearMeOutlined } from "@mui/icons-material";
-import { Avatar, Box, Button, LinearProgress, Stack, Typography } from "@mui/material"
+import { approvedByManager, getOrdersWithStatusForDashboard, getOrdersWithStatusPendingManagerApproval, getTotalOrdersAndExchangeOrdersForDashboard } from "@/services/order-service";
+import { IExchangeOrder, IOrder } from "@/types/order";
+import { ArrowForward, BarChart, Cancel, CheckCircle, CheckCircleOutline, HighlightOff, Inventory2Outlined, LocalShippingOutlined, NearMeOutlined, PendingActions, WidgetsOutlined } from "@mui/icons-material";
+import { Avatar, Badge, Box, Button, Divider, LinearProgress, Stack, Typography } from "@mui/material"
 import { ReactNode, useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import avatar1 from '@/assets/images/users/avatar-1.png';
@@ -11,6 +11,11 @@ import Backdrop from "@/components/Backdrop";
 import Grid from "@mui/material/Grid2"
 import { ROUTE_PATH } from "@/constants/routes";
 import useAuth from "@/hooks/useAuth";
+import DateTime from "@/utils/DateTime";
+import dayjs from "dayjs";
+import CardDataDashboard, { SeeAll } from "../ApplicationEmployee/components/CardDataDashboard";
+import IconButton from "@/components/IconButton/IconButton";
+import { ITotalOrderForDashboard } from "@/types/dashboard";
 
 /* ------------------------------------------------------------------ */
 /* Sub-components                                                      */
@@ -199,11 +204,18 @@ const ProductionCard = ({ order, onHandle }: { order: IOrder, onHandle: (type: s
   </CardShell>
 );
 
+
 const DashboardManager= () => {
     const navigate = useNavigate()
     const notify = useNotification();
     const { profile } = useAuth()
-    const [productionOrders, setProductionOrders] = useState<IOrder[]>([]);
+    const [orders, setOrders] = useState<{ orders: IOrder[], total: number }>({ orders: [], total: 0 });
+    const [exchangeOrders, setExchangeOrders] = useState<{ exchangeOrders: IExchangeOrder[], total: number }>({ exchangeOrders: [], total: 0 });
+    const [total, setTotal] = useState<ITotalOrderForDashboard>({
+      order: { approved: 0, rejected: 0 },
+      exchange: { approved: 0, rejected: 0 },
+      total: { approved: 0, rejected: 0, all: 0 }
+    })
     const [loading, setLoading] = useState(false);
     const [orderId, setOrderId] = useState<string>('')
 
@@ -211,31 +223,70 @@ const DashboardManager= () => {
         setLoading(true)
         try {
         const [
-            productionOrderResponse,
+            orderResponse,
+            totalOrdersAndExchangeOrdersResponse
             // exchangeOrderResponse
         ] = await Promise.all([
-            getOrdersWithStatusPendingManagerApproval(),
-            // getAllExchangeOrderWithStatus()
+            getOrdersWithStatusForDashboard(dayjs().format('YYYY-MM-DD')), // Lấy danh sách đơn hàng sản xuất theo ngày hiện tại để phục vụ dashboard (không phân trang)
+            getTotalOrdersAndExchangeOrdersForDashboard(dayjs().format('YYYY-MM-DD'))
         ]);
+        const newData = orderResponse?.data
+        const newOrders = newData?.order.orders as any as IOrder[] || [];
+        const newExchangeOrders = newData?.exchangeOrder.exchangeOrders as any as IExchangeOrder[] || [];
+        setOrders({ orders: newOrders, total: newData?.order.total || 0 });  
+        setExchangeOrders({ exchangeOrders: newExchangeOrders, total: newData?.exchangeOrder.total || 0 });  
 
-        setProductionOrders(productionOrderResponse?.data || []);
-        // setExchangeOrders(exchangeOrderResponse?.data || []);
-
-        } catch (error) {
-        console.error("Failed to fetch dashboard data:", error);
+        const newTotal = totalOrdersAndExchangeOrdersResponse.data
+        setTotal({
+          order: { approved: newTotal?.order.approved || 0 , rejected: newTotal?.order.rejected || 0 },
+          exchange: { approved: newTotal?.exchange.approved || 0 , rejected: newTotal?.exchange.rejected || 0 },
+          total: { approved: newTotal?.total.approved || 0 , rejected: newTotal?.total.rejected || 0, all: newTotal?.total.all || 0 },
+        })
+        } catch (error: any) {
 
         notify({
             severity: 'error',
-            message: 'Tải dữ liệu dashboard thất bại'
+            message: error.message || 'Tải dữ liệu dashboard thất bại'
         });
         } finally {
-        setLoading(false)
+          setLoading(false)
         }
     }, [notify]);
 
     useEffect(() => {
         fetchDashboardData();
     }, [fetchDashboardData]);
+
+  const stats = [
+      {
+          label: 'Chờ duyệt sản xuất',
+          value: orders.total,
+          icon: <PendingActions />,
+          color: C.blue,
+          caption: 'Đơn do nhân viên sale tạo',
+      },
+      {
+          label: 'Chờ duyệt giao nhận',
+          value: exchangeOrders.total,
+          icon: <LocalShippingOutlined />,
+          color: C.blue,
+          caption: 'Tạo khi đơn sản xuất hoàn thành',
+      },
+      {
+          label: 'Đã duyệt trong tháng này',
+          value: total.total.approved,
+          icon: <CheckCircle />,
+          color: C.green,
+          caption: `${total.order.approved} sản xuất · ${total.exchange.approved} giao nhận`,
+      },
+      {
+          label: 'Bị từ chối trong tháng này',
+          value: total.total.rejected,
+          icon: <Cancel />,
+          color: C.red,
+          caption: `${total.order.rejected} sản xuất · ${total.exchange.rejected} giao nhận`,
+      },
+  ];
 
     const onHandlePrimaryButton = (type: string, orderId: string) => {
         if(!orderId) return;
@@ -274,6 +325,7 @@ const DashboardManager= () => {
         setLoading(false)
         }
   }
+  
     return(
         <Box
             sx={{
@@ -282,18 +334,183 @@ const DashboardManager= () => {
                 p: { xs: 2, sm: 3, md: 4 },
             }}
         >
-            {loading && <Backdrop open={loading} />}
-            {/* Đơn hàng sản xuất gần đây */}
-            {/* <SectionHeader title="Đơn hàng sản xuất gần đây" onNavigate={() => navigate(`${ROUTE_PATH.MANAGE}/${ROUTE_PATH.MANAGE_PRODUCT_APPROVAL}`)} />
-            <Grid container spacing={{ xs: 2, md: 3 }} sx={{ mb: 4 }}>
-                {productionOrders.slice(0,3).map((order) => (
-                <Grid key={order.code} size={{ xs: 12, sm: 6, md: 4 }}>
-                    <ProductionCard order={order} onHandle={onHandlePrimaryButton} />
-                </Grid>
-                ))}
-            </Grid> */}
+          {loading && <Backdrop open={loading} />}
+          <Stack direction="column" sx={{ mb: 4 }}>
+            <Typography sx={{ color: C.text, fontSize: { xs: 24, md: 30 }, fontWeight: 700}}>
+              Tổng quan
+            </Typography>
+            <Typography sx={{ color: C.textMuted, fontSize: 14 }}>
+              {DateTime.Dayjs(dayjs())}, {DateTime.FormatDate(dayjs())} · {orders.total + exchangeOrders.total} đơn hàng chờ bạn duyệt
+            </Typography>
+          </Stack>
+          {/* ------------------- Stat cards ------------------- */}
+          <Grid container spacing={{ xs: 2, md: 2.5 }} sx={{ mb: 3 }}>
+            {stats.map((s) => (
+              <Grid key={s.label} size={{ xs: 12, sm: 6, lg: 3 }}>
+                <Card>
+                  <Stack direction="row"alignItems="center" mb={1}>
+                    <Box
+                        sx={{
+                          width: 40,
+                          height: 40,
+                          borderRadius: 2,
+                          bgcolor: soft(s.color, 0.15),
+                          color: s.color,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        {s.icon}
+                    </Box>
+                    <Typography sx={{ color: C.textMuted, fontSize: 14 }}>{s.label}</Typography>
+                  </Stack>
+                  <Typography sx={{ color: C.text, fontSize: 34, fontWeight: 700, lineHeight: 1.2, mb: 1.5 }}>
+                    {s.value}
+                  </Typography>
+                  <Typography sx={{ color: C.textMuted, fontSize: 13, mt: 1 }}>{s.caption}</Typography>
+                </Card>
+              </Grid>
+            ))}
+          </Grid>
+            
+          {/* ------------------- Section cards ------------------- */}
+          <Grid container spacing={{ xs: 2, md: 2.5 }}>
+            {/* Đơn sản xuất chờ duyệt */}
+            <Grid size={{ xs: 12, md: 6 }}>
+              <CardDataDashboard
+                onClick={() => navigate(`${ROUTE_PATH.MANAGE}/${ROUTE_PATH.MANAGE_PRODUCT_APPROVAL}`)}
+                title={
+                  <Stack gap={2.5} direction='row' alignItems='center'>
+                    Đơn sản xuất chờ duyệt
+                    <Badge badgeContent={orders.total} color="warning" />
+                  </Stack>
+                }
+              >
+                <Divider sx={{ border: `1px solid ${C.border}`, my: 1 }} />
+                <Stack direction='column' spacing={1.5}>
+                  {orders.orders.map((order) => (
+                    <>
+                    <Stack key={order.id} direction='row' justifyContent='space-between' alignItems='center'>
+                      <Stack direction='column' spacing={0.5}>
+                        <Typography sx={{ color: C.text, fontSize: 15, fontWeight: 700 }}>{order.code} · {order.name} </Typography>
+                        <Typography sx={{ color: C.textMuted, fontSize: 14 }}>Nhân viên sale tạo · {order.productQuantity} loại, {order.products.length} sản phẩm</Typography>
+                        <Typography sx={{ color: C.textMuted, fontSize: 14 }}>Gửi lúc: {dayjs(order.createdAt).format('HH:mm DD/MM/YYYY')}</Typography>
+                      </Stack>
+                      <Stack direction='row' spacing={1}>
+                        <Button
+                          variant="outlined"
+                          sx={{
+                            textTransform: 'none',
+                            fontWeight: 600,
+                            borderRadius: 2,
+                            py: 1,
+                            color: C.text,
+                            borderColor: C.border,
+                            '&:hover': { borderColor: C.textMuted, bgcolor: 'rgba(255,255,255,0.04)' },
+                          }}
+                        >
+                          Từ chối
+                        </Button>
+                        <Button
+                          onClick={() => onHandlePrimaryButton('gui-duyet', order.id )}
+                          sx={{
+                            textTransform: 'none',
+                            fontWeight: 600,
+                            borderRadius: 2,
+                            py: 1,
+                            bgcolor: C.cyan,
+                            color: '#fff',
+                            '&:hover': { bgcolor: '#1FA3E0' },
+                            '&.Mui-disabled': { bgcolor: 'rgba(255,255,255,0.12)', color: C.textMuted },
+                          }}
+                        >
+                          Duyệt
+                        </Button>
+                      </Stack>
+                    </Stack>
+                    {order.id !== orders.orders[orders.orders.length - 1].id && <Divider sx={{ border: `1px solid ${C.border}`, my: 1 }} />}
+                    </>
+                  ))}
+                </Stack>
+              </CardDataDashboard>
+            </Grid>
+            <Grid size={{ xs: 12, md: 6 }}>
+              <CardDataDashboard
+                onClick={() => navigate(`${ROUTE_PATH.MANAGE}/${ROUTE_PATH.MANAGE_EXCHANGE_APPROVAL}`)}
+                title={
+                  <Stack gap={2.5} direction='row' alignItems='center'>
+                    Đơn giao nhận chờ duyệt
+                    <Badge badgeContent={exchangeOrders.total} color="warning" />
+                  </Stack>
+                }
+              >
+                <Divider sx={{ border: `1px solid ${C.border}`, my: 1 }} />
+                <Stack direction='column' spacing={1.5}>
+                  {exchangeOrders.exchangeOrders.map((exchangeOrder) => (
+                    <>
+                    <Stack key={exchangeOrder.id} direction='row' justifyContent='space-between' alignItems='center'>
+                      <Stack direction='column' spacing={0.5}>
+                        <Typography sx={{ color: C.text, fontSize: 15, fontWeight: 700 }}>{exchangeOrder.deliveryOrderCode} · {exchangeOrder.recipient.fullName} </Typography>
+                        <Typography sx={{ color: C.textMuted, fontSize: 14 }}>Từ đơn {exchangeOrder.order.code} · {exchangeOrder.shippingCarrier || "Không có"}</Typography>
+                        <Typography sx={{ color: C.textMuted, fontSize: 14 }}>Gửi lúc: {dayjs(exchangeOrder.createdAt).format('HH:mm DD/MM/YYYY')}</Typography>
+                      </Stack>
+                      <Stack direction='row' spacing={1}>
+                        <Button
+                          variant="outlined"
+                          sx={{
+                            textTransform: 'none',
+                            fontWeight: 600,
+                            borderRadius: 2,
+                            py: 1,
+                            color: C.text,
+                            borderColor: C.border,
+                            '&:hover': { borderColor: C.textMuted, bgcolor: 'rgba(255,255,255,0.04)' },
+                          }}
+                        >
+                          Từ chối
+                        </Button>
+                        <Button
+                          // onClick={() => onHandlePrimaryButton('gui-duyet', order.id )}
+                          sx={{
+                            textTransform: 'none',
+                            fontWeight: 600,
+                            borderRadius: 2,
+                            py: 1,
+                            bgcolor: C.cyan,
+                            color: '#fff',
+                            '&:hover': { bgcolor: '#1FA3E0' },
+                            '&.Mui-disabled': { bgcolor: 'rgba(255,255,255,0.12)', color: C.textMuted },
+                          }}
+                        >
+                          Duyệt
+                        </Button>
+                      </Stack>
+                    </Stack>
+                    {exchangeOrder.id !== exchangeOrders.exchangeOrders[exchangeOrders.exchangeOrders.length - 1].id && <Divider sx={{ border: `1px solid ${C.border}`, my: 1 }} />}
+                    </>
+                  ))}
+                </Stack>
+              </CardDataDashboard>
+            </Grid>
+          </Grid>
         </Box>
     )
 }
 
 export default DashboardManager;
+
+const Card = ({ children, sx }: { children: ReactNode; sx?: any }) => (
+    <Box
+        sx={{
+            bgcolor: C.surface,
+            border: `1px solid ${C.border}`,
+            borderRadius: 3,
+            p: { xs: 2, md: 2.5 },
+            height: '100%',
+            ...sx,
+        }}
+    >
+        {children}
+    </Box>
+);
