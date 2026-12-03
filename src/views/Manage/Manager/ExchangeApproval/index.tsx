@@ -10,7 +10,7 @@ import IconButton from "@/components/IconButton/IconButton";
 import { LocalShipping, Visibility } from "@mui/icons-material";
 import useAuth from "@/hooks/useAuth";
 import useNotification from "@/hooks/useNotification";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import ViewExchangeOrder from "../../ExchangeOrder/components/ViewExchangeOrder";
 import useWebSocket from "@/hooks/useWebSocket";
 import StatusExchangeOrder from "../../ExchangeOrder/components/StatusExchangeOrder";
@@ -52,6 +52,7 @@ const ExchangeApproval = () => {
         // event 'connected' và các event khác: bỏ qua
         },
     });
+
     
     const handleButton = (type: string, exchangeOrderId: string) => {
         if(!exchangeOrderId) return;
@@ -100,6 +101,16 @@ const ExchangeApproval = () => {
         setExchangeOrder(null);
         setOpenExchangeOrder({open: false, type: ''});
     }
+
+    // Lấy order "sống" từ list theo id để dialog cập nhật realtime theo websocket
+    // Khi list bị thay đổi bởi ws, order này đổi theo -> deliveryStatus trong dialog tự cập nhật.
+    // Nếu order không còn trong list (bị lọc ra) thì fallback về snapshot đang giữ
+    const liveExchangeOrder = useMemo(() => {
+        if(!exchangeOrder) return null;
+        return(
+            listExchangeOrdersWithPendingApproval.find((o) => o.id === exchangeOrder.id) || exchangeOrder
+        )
+    }, [listExchangeOrdersWithStatus, exchangeOrder])
     return(
         <Box
             sx={{
@@ -205,17 +216,17 @@ const ExchangeApproval = () => {
                     </Grid>
                 ))}
             </Grid>
-            {openExchangeOrder.open && openExchangeOrder.type === 'view' && exchangeOrder && (
+            {openExchangeOrder.open && openExchangeOrder.type === 'view' && liveExchangeOrder && (
                 <ViewExchangeOrder
                     open={openExchangeOrder.open}
-                    exchangeOrder={exchangeOrder}
+                    exchangeOrder={liveExchangeOrder}
                     onClose={handleCloseExchangeOrder}
                 />
             )}
-            {openExchangeOrder.open && openExchangeOrder.type === 'status' && exchangeOrder && (
+            {openExchangeOrder.open && openExchangeOrder.type === 'status' && liveExchangeOrder && (
                 <StatusExchangeOrder
                     open={openExchangeOrder.open}
-                    exchangeOrder={exchangeOrder}
+                    exchangeOrder={liveExchangeOrder}
                     onClose={handleCloseExchangeOrder}
                 />
             )}
