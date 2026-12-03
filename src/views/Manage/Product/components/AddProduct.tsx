@@ -98,6 +98,7 @@ const AddProduct = (props: AddProductProps) => {
             })
             handleClose();
         } catch (error: any) {
+            setErrors((prev) => ({ ...prev, skuCode: error.message}))
             notify({
                 message: error.message,
                 severity: 'error'
