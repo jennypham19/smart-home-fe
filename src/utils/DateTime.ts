@@ -6,7 +6,7 @@ import timezone from 'dayjs/plugin/timezone';
 import updateLocale from 'dayjs/plugin/updateLocale';
 import utc from 'dayjs/plugin/utc';
 
-import { DateFormat, DateTimeFormat, ISOFormat } from '@/constants/locale';
+import { DateFormat, DateTimeFormat, days, ISOFormat } from '@/constants/locale';
 // Dayjs locale
 import 'dayjs/locale/en';
 import 'dayjs/locale/vi';
@@ -37,6 +37,10 @@ class DateTime {
         'Tháng 12',
       ],
     });
+  }
+
+  public Dayjs(date: Dayjs | string | null = dayjs()) {
+    return this.IsValid(date) ? days[dayjs(date).day()] : null;
   }
 
   public IsValid(date: any) {

@@ -6,12 +6,12 @@ import { ReactNode } from "react";
 interface CardDataDashboardPros{
     children: ReactNode,
     onClick: () => void;
-    title: string
+    title: any
     sx?: any
 }
 
 // Link xem tất cả
-const SeeAll = ({ onClick }: { onClick?: () => void }) => (
+export const SeeAll = ({ onClick }: { onClick?: () => void }) => (
     <Stack
         direction="row"
         alignItems="center"

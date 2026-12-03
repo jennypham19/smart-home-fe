@@ -15,7 +15,7 @@ import {
     WidgetsOutlined,
 } from '@mui/icons-material';
 
-import { C } from '@/constants/colors';
+import { C, soft } from '@/constants/colors';
 import CardDataDashboard from './components/CardDataDashboard';
 import { getExchangeOrderStatusColor, getExchangeOrderStatusLabel, getOrderStatusColor, getOrderStatusLabel } from '@/utils/labelEntoVni';
 import { ExchangeOrderStatus, OrderStatus } from '@/constants/status';
@@ -23,15 +23,6 @@ import { ExchangeOrderStatus, OrderStatus } from '@/constants/status';
 /* ------------------------------------------------------------------ */
 /* Helpers                                                             */
 /* ------------------------------------------------------------------ */
-
-// Nền mờ theo màu (dùng cho chip / tile icon)
-const soft = (hex: string, alpha = 0.15) => {
-    const h = hex.replace('#', '');
-    const r = parseInt(h.substring(0, 2), 16);
-    const g = parseInt(h.substring(2, 4), 16);
-    const b = parseInt(h.substring(4, 6), 16);
-    return `rgba(${r},${g},${b},${alpha})`;
-};
 
 // Link "Xem tất cả →"
 const SeeAll = ({ onClick }: { onClick?: () => void }) => (

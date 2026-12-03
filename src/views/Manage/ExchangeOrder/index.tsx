@@ -283,7 +283,8 @@ const ExchangeOrder = () => {
     handlePageChange,
     handleSearch,
     total,
-    setListData: setListExchangeOrdersWithStatus
+    setListData: setListExchangeOrdersWithStatus,
+    fetchData: fetchExchangeOrders
   } = useDataList<IExchangeOrder>((params) => getListExchangeOrders(params), 5)
 
     // Realtime: BE broadcast { event, data } qua ws://<host>/ws (không cần token)
@@ -293,7 +294,7 @@ const ExchangeOrder = () => {
         onMessage: (msg) => {
         // BE gửi event 'production_orders:updated' kèm snapshot { data, statusCounts } ở msg.data
         if (msg?.event === "exchange_orders_sale:updated" && msg.data) {
-            setListExchangeOrdersWithStatus(msg.data.data as IExchangeOrder[])
+            fetchExchangeOrders(page, rowsPerPage)
         }
         // event 'connected' và các event khác: bỏ qua
         },

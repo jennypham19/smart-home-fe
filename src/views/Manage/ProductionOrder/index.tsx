@@ -265,9 +265,10 @@ const ProductionOrder = () => {
     path: "/ws",
     withToken: false,
     onMessage: (msg) => {
-      // BE gửi event 'production_orders:updated' kèm snapshot { data, statusCounts } ở msg.data
+      // BE gửi event 'orders:updated' kèm snapshot { data, statusCounts } ở msg.data
       if (msg?.event === "orders:updated" && msg.data) {
-        setListData(msg.data.data as IOrder[])
+        fetchData(page, rowsPerPage)
+        // setListData(msg.data.data as IOrder[])
       }
       // event 'connected' và các event khác: bỏ qua
     },

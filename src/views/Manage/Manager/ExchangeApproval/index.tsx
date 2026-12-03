@@ -36,6 +36,8 @@ const ExchangeApproval = () => {
         fetchData: fetchExchangeOrdersWithStatus,
         total: totalExchangeOrdersWithStatus,
         setListData: setListExchangeOrdersWithStatus,
+        page: pageWithStatus,
+        rowsPerPage: rowsPerPageWithStatus
     } = useFetchData<IExchangeOrder>((params) => getExchangeOrdersWithStatus(params), 3);
 
     // Realtime: BE broadcast { event, data } qua ws://<host>/ws (không cần token)
@@ -45,7 +47,7 @@ const ExchangeApproval = () => {
         onMessage: (msg) => {
         // BE gửi event 'production_orders:updated' kèm snapshot { data, statusCounts } ở msg.data
         if (msg?.event === "exchange_orders_manager:updated" && msg.data) {
-            setListExchangeOrdersWithStatus(msg.data.data as IExchangeOrder[])
+           fetchExchangeOrdersWithStatus(pageWithStatus, rowsPerPageWithStatus)
         }
         // event 'connected' và các event khác: bỏ qua
         },
