@@ -1,6 +1,6 @@
 import { C, soft } from "@/constants/colors";
 import useNotification from "@/hooks/useNotification";
-import { approvedByManager, getOrdersWithStatusForDashboard, getOrdersWithStatusPendingManagerApproval, getTotalOrdersAndExchangeOrdersForDashboard } from "@/services/order-service";
+import { approvedByManager, approvedExchangeOrderByManager, getOrdersWithStatusForDashboard, getOrdersWithStatusPendingManagerApproval, getTotalOrdersAndExchangeOrdersForDashboard } from "@/services/order-service";
 import { IExchangeOrder, IOrder } from "@/types/order";
 import { ArrowForward, BarChart, Cancel, CheckCircle, CheckCircleOutline, HighlightOff, Inventory2Outlined, LocalShippingOutlined, NearMeOutlined, PendingActions, WidgetsOutlined } from "@mui/icons-material";
 import { Avatar, Badge, Box, Button, Divider, LinearProgress, Stack, Typography } from "@mui/material"
@@ -16,6 +16,7 @@ import dayjs from "dayjs";
 import CardDataDashboard, { SeeAll } from "../ApplicationEmployee/components/CardDataDashboard";
 import IconButton from "@/components/IconButton/IconButton";
 import { ITotalOrderForDashboard } from "@/types/dashboard";
+import useWebSocket from "@/hooks/useWebSocket";
 
 /* ------------------------------------------------------------------ */
 /* Sub-components                                                      */
@@ -257,6 +258,19 @@ const DashboardManager= () => {
         fetchDashboardData();
     }, [fetchDashboardData]);
 
+  // Realtime: BE broadcast { event, data } qua ws://<host>/ws (không cần token)
+  useWebSocket({
+    path: "/ws",
+    withToken: false,
+    onMessage: (msg) => {
+      // BE gửi event 'production_orders:updated' kèm snapshot { data, statusCounts } ở msg.data
+      if (msg?.event === "orders-for-dashboard:updated" && msg.data) {
+        fetchDashboardData()
+      }
+      // event 'connected' và các event khác: bỏ qua
+    },
+  });
+
   const stats = [
       {
           label: 'Chờ duyệt sản xuất',
@@ -288,6 +302,7 @@ const DashboardManager= () => {
       },
   ];
 
+  // Đơn sản xuất
     const onHandlePrimaryButton = (type: string, orderId: string) => {
         if(!orderId) return;
         switch (type) {
@@ -300,10 +315,10 @@ const DashboardManager= () => {
         }
     }
 
-  const handleApprovedByManager = async(orderId: string) => {
-      setLoading(true);
-      try {
-          const status = 'pending_production'
+    const handleApprovedByManager = async(orderId: string) => {
+        setLoading(true);
+        try {
+          const status = 'manager_approved'
           const userId = profile && profile.id
           if(!userId) return;
           const payload: { status: string, approvedBy: string} = {
@@ -315,7 +330,6 @@ const DashboardManager= () => {
             message: res.message,
             severity: 'success'
         })
-        fetchDashboardData()
         } catch (error: any) {
         notify({
             message: error.message,
@@ -324,8 +338,45 @@ const DashboardManager= () => {
         } finally {
         setLoading(false)
         }
-  }
+    }
   
+    // Đơn giao nhận
+    const handleExchangeOrder = (type: string, orderId: string) => {
+        if(!orderId) return;
+        switch (type) {
+            case 'gui-duyet':
+                handleApprovedExchangeOrderByManager(orderId)
+                break;
+        
+            default:
+                break;
+        }
+    }
+
+    const handleApprovedExchangeOrderByManager = async(orderId: string) => {
+        setLoading(true);
+        try {
+            const status = 'manager_approved'
+            const userId = profile && profile.id
+            if(!userId) return;
+            const payload: { status: string, approvedBy: string} = {
+                status: status,
+                approvedBy: userId
+            }
+            const res = await approvedExchangeOrderByManager(orderId, payload)
+            notify({
+                message: res.message,
+                severity: 'success'
+            })
+        } catch (error: any) {
+            notify({
+                message: error.message,
+                severity: 'error'
+            }) 
+        } finally {
+            setLoading(false)
+        }
+    }
     return(
         <Box
             sx={{
@@ -471,7 +522,7 @@ const DashboardManager= () => {
                           Từ chối
                         </Button>
                         <Button
-                          // onClick={() => onHandlePrimaryButton('gui-duyet', order.id )}
+                          onClick={() => handleExchangeOrder('gui-duyet', exchangeOrder.id )}
                           sx={{
                             textTransform: 'none',
                             fontWeight: 600,
