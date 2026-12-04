@@ -8,6 +8,8 @@ export interface OrderPayload {
     code: string;
     name: string;
     productQuantity: any;
+    note: string | null,
+    createdDate: Dayjs
     createdBy: string | null,
     productsOrder:{
         skuCode: string,

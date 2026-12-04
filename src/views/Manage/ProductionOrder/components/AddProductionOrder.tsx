@@ -13,7 +13,7 @@ import { IProduct } from "@/types/product";
 import { UserPayload } from "@/types/user";
 import { checkPhoneRegext, resizeImage } from "@/utils/common";
 import { Add, NewReleases, PhotoCamera, SettingsBackupRestore } from "@mui/icons-material";
-import { Avatar, Box, Button, Stack, Typography } from "@mui/material";
+import { Avatar, Box, Button, Paper, Stack, Typography } from "@mui/material";
 import Grid from "@mui/material/Grid2"
 import dayjs, { Dayjs } from "dayjs";
 import { ChangeEvent, useEffect, useRef, useState } from "react";
@@ -28,6 +28,7 @@ export interface FormDataOrder{
     code: string;
     name: string;
     productQuantity: any;
+    note: string | null
 }
 
 export type FormErrors = {
@@ -50,7 +51,7 @@ const AddProductionOrder = (props: AddProductionOrderProps) => {
     const [errors, setErrors] = useState<FormErrors>({});
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [formData, setFormData] = useState<FormDataOrder>({
-        code: orderCode, name: '', productQuantity: null
+        code: orderCode, name: '', productQuantity: null, note: null
     })
     const [allProducts, setAllProducts] = useState<IProduct[]>([])
     useEffect(() => {
@@ -70,7 +71,7 @@ const AddProductionOrder = (props: AddProductionOrderProps) => {
     const reset = () => {
         setImageFile(null);
         setErrors({});
-        setFormData({ code: '', name: '', productQuantity: null });
+        setFormData({ code: '', name: '', productQuantity: null, note: null });
         setProducts([]);
     }
 
@@ -176,6 +177,8 @@ const AddProductionOrder = (props: AddProductionOrderProps) => {
                 code: formData.code,
                 name: formData.name,
                 productQuantity: Number(formData.productQuantity),
+                note: formData.note ? formData.note : null,
+                createdDate: dayjs(),
                 productsOrder: products.map((product) => ({
                     skuCode: product.skuCode,
                     name: product.name,
@@ -184,6 +187,7 @@ const AddProductionOrder = (props: AddProductionOrderProps) => {
                 })),
                 createdBy: profile ? profile?.id : null
             }   
+            console.log("payload: ", payload);
             const res = await createOrder(payload);
             notify({
                 message: res.message,
@@ -290,12 +294,16 @@ const AddProductionOrder = (props: AddProductionOrderProps) => {
                         helperText={errors.productQuantity}
                     />
                 </Grid>
+                <Grid size={{ xs: 12 }} display='flex' justifyContent='space-between'>
+                    <Typography sx={{ color: C.text }}>Danh sách sản phẩm</Typography>
+                    <Typography sx={{ color: C.textMuted, fontSize: 14 }}>{formData.productQuantity} loại • {products.length} sản phẩm</Typography>
+                </Grid>
                 {/* ---------------- Danh sách sản phẩm (render động theo số lượng nhập) ---------------- */}
                 {products.map((product, index) => (
                     <Grid key={index} size={{ xs: 12 }}>
                         <Grid container spacing={2}>
-                            <Grid size={{ xs: 12, md: 4 }}>
-                                <Typography sx={{ fontSize: '15px', color: '#fff'}}>Sản phẩm {index + 1}</Typography>
+                            <Grid size={{ xs: 12, md: 5.5 }}>
+                                <Typography sx={{ fontSize: '15px', color: '#fff'}}>Sản phẩm {index + 1} <span style={{ color: C.red }}>*</span></Typography>
                                 <InputSelect
                                     label=""
                                     name={`prod_${index}`}
@@ -312,8 +320,8 @@ const AddProductionOrder = (props: AddProductionOrderProps) => {
                                     }
                                 />
                             </Grid>
-                            <Grid size={{ xs: 12, md: 4 }}>
-                                <Typography sx={{ fontSize: '15px', color: '#fff'}}>Số lượng</Typography>
+                            <Grid size={{ xs: 12, md: 2.5 }}>
+                                <Typography sx={{ fontSize: '15px', color: '#fff'}}>Số lượng <span style={{ color: C.red }}>*</span></Typography>
                                 <InputText
                                     label=""
                                     name={`prod_${index}_quantity`}
@@ -339,25 +347,41 @@ const AddProductionOrder = (props: AddProductionOrderProps) => {
                         </Grid>
                     </Grid>
                 ))}
+                <Grid size={12}>
+                    <Typography sx={{ color: C.text, fontSize: 15 }}>Ghi chú</Typography>
+                    <InputText
+                        label=""
+                        name="note"
+                        type="text"
+                        onChange={handleInputChange}
+                        multiline
+                        rows={4}
+                        margin="dense"
+                        placeholder="Ví dụ: ưu tiên sản xuất trước ngày 05/12"
+                    />
+                </Grid>
                 {/* ------------------- Button -------------------- */}
-                <Grid size={{ xs: 12 }} sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, my: 1.5}}>
-                    <Button
-                        sx={{
-                            bgcolor: C.cyan
-                        }}
-                        startIcon={<Add/>}
-                        onClick={handleSubmit}
-                    >
-                        Tạo đơn
-                    </Button>
-                    <Button
-                        variant="outlined"
-                        sx={{ border: `1px solid ${C.border}`, color: C.textMuted }}
-                        startIcon={<SettingsBackupRestore/>}
-                        onClick={handleClose}
-                    >
-                        Quay lại
-                    </Button>
+                <Grid size={{ xs: 12 }} sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, my: 1.5}}>
+                    <Typography sx={{ fontSize: 14, color: C.textMuted }}>Đơn mới có trạng thái Chờ phê duyệt</Typography>
+                    <Stack direction='row' spacing={1.5}>
+                        <Button
+                            sx={{
+                                bgcolor: C.cyan
+                            }}
+                            startIcon={<Add/>}
+                            onClick={handleSubmit}
+                        >
+                            Tạo đơn
+                        </Button>
+                        <Button
+                            variant="outlined"
+                            sx={{ border: `1px solid ${C.border}`, color: C.textMuted }}
+                            startIcon={<SettingsBackupRestore/>}
+                            onClick={handleClose}
+                        >
+                            Hủy
+                        </Button>
+                    </Stack>
                 </Grid>
             </Grid>
         </DialogComponent>

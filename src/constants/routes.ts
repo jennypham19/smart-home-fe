@@ -28,7 +28,7 @@ export const ROUTE_PATH = {
   MANAGE_UPDATE_ORDER: 'cap-nhat-don',
   MANAGE_PACKING_MANAGEMENT: 'quan-ly-dong-hang',
   MANAGE_RECEIVED_ORDER: 'don-tiep-nhan',
-
+  MANAGE_ARCHIVE_ORDER: 'don-luu-tru',
 
 
   // Product

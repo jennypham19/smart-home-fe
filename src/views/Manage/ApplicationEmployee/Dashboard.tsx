@@ -1,5 +1,5 @@
 import { ReactNode } from 'react';
-import { Box, Button, Chip, Stack, Typography } from '@mui/material';
+import { Box, Button, Chip, Stack, Tooltip, Typography } from '@mui/material';
 import Grid from '@mui/material/Grid2';
 import {
     Add,
@@ -19,13 +19,14 @@ import { C, soft } from '@/constants/colors';
 import CardDataDashboard from './components/CardDataDashboard';
 import { getExchangeOrderStatusColor, getExchangeOrderStatusLabel, getOrderStatusColor, getOrderStatusLabel } from '@/utils/labelEntoVni';
 import { ExchangeOrderStatus, OrderStatus } from '@/constants/status';
+import useBreakpoints from '@/hooks/useBreakpoint';
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                             */
 /* ------------------------------------------------------------------ */
 
 // Link "Xem tất cả →"
-const SeeAll = ({ onClick }: { onClick?: () => void }) => (
+const SeeAll = ({ onClick, md }: { onClick?: () => void, md: any }) => (
     <Stack
         direction="row"
         alignItems="center"
@@ -33,8 +34,12 @@ const SeeAll = ({ onClick }: { onClick?: () => void }) => (
         onClick={onClick}
         sx={{ cursor: 'pointer', color: C.cyan, '&:hover': { opacity: 0.85 } }}
     >
-        <Typography sx={{ fontSize: 14, color: 'inherit' }}>Xem tất cả</Typography>
-        <ArrowForward sx={{ fontSize: 16 }} />
+        {!md && (<Typography sx={{ fontSize: 14, color: 'inherit' }}>Xem tất cả</Typography>)}
+        {!md ? 
+            (<ArrowForward sx={{ fontSize: 16 }} />) 
+            : 
+            (<Tooltip title="Xem chi tiết"><ArrowForward sx={{ fontSize: 16 }}/></Tooltip>)
+        }
     </Stack>
 );
 
@@ -180,6 +185,7 @@ const lowStock = [
 
 /* ================================================================== */
 const DashboardApplicationEmployee = () => {
+    const md = useBreakpoints('md')
     return (
         <Box sx={{ bgcolor: C.bg, minHeight: '100%', p: { xs: 2, sm: 3, md: 4 } }}>
             {/* ------------------- Header ------------------- */}
@@ -216,7 +222,7 @@ const DashboardApplicationEmployee = () => {
             {/* ------------------- Stat cards ------------------- */}
             <Grid container spacing={{ xs: 2, md: 2.5 }} sx={{ mb: 3 }}>
                 {stats.map((s) => (
-                    <Grid key={s.label} size={{ xs: 12, sm: 6, lg: 3 }}>
+                    <Grid key={s.label} size={{ xs: 6, sm: 6, lg: 3 }}>
                         <Card>
                             <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
                                 <Box
@@ -233,7 +239,7 @@ const DashboardApplicationEmployee = () => {
                                 >
                                     {s.icon}
                                 </Box>
-                                <SeeAll />
+                                <SeeAll md={md} />
                             </Stack>
                             <Typography sx={{ color: C.textMuted, fontSize: 14 }}>{s.label}</Typography>
                             <Typography sx={{ color: C.text, fontSize: 34, fontWeight: 700, lineHeight: 1.2, mb: 1.5 }}>
@@ -308,6 +314,7 @@ const DashboardApplicationEmployee = () => {
                                                 bgcolor: C.cyan,
                                                 color: C.text,
                                                 '&:hover': { bgcolor: C.base },
+                                                width: { xs: '100%', md: 'auto'}
                                             }}
                                         >
                                             Nhập thông tin
@@ -315,7 +322,7 @@ const DashboardApplicationEmployee = () => {
                                         <Button
                                             variant="outlined"
                                             startIcon={<Inventory2Outlined />}
-                                            sx={{ textTransform: 'none', borderRadius: 2, color: C.textMuted, borderColor: C.border }}
+                                            sx={{ textTransform: 'none', borderRadius: 2, color: C.textMuted, borderColor: C.border, width: { xs: '100%', md: 'auto'} }}
                                         >
                                             Lưu trữ
                                         </Button>
@@ -324,7 +331,7 @@ const DashboardApplicationEmployee = () => {
                                 {t.actions === 'detail' && (
                                     <Button
                                         variant="outlined"
-                                        sx={{ textTransform: 'none', borderRadius: 2, color: C.text, borderColor: C.border }}
+                                        sx={{ textTransform: 'none', borderRadius: 2, color: C.text, borderColor: C.border, width: { xs: '100%', md: 'auto'} }}
                                     >
                                         Xem chi tiết
                                     </Button>
@@ -332,7 +339,7 @@ const DashboardApplicationEmployee = () => {
                                 {t.actions === 'product' && (
                                     <Button
                                         variant="outlined"
-                                        sx={{ textTransform: 'none', borderRadius: 2, color: C.text, borderColor: C.border }}
+                                        sx={{ textTransform: 'none', borderRadius: 2, color: C.text, borderColor: C.border, width: { xs: '100%', md: 'auto'} }}
                                     >
                                         Xem sản phẩm
                                     </Button>
@@ -352,26 +359,32 @@ const DashboardApplicationEmployee = () => {
                     title='Đơn sản xuất gần đây'
                   >
                     {recentProduction.map((o) => {
-                      const colorText = (o.status === OrderStatus.PENDING_PRODUCTION || o.status === OrderStatus.PENDING_MANAGER_APPROVAL) ? '#000' : '#fff'
-                      return(
-                        <Stack key={o.code} direction='row' alignItems='center' spacing={2}>
-                          <Typography sx={{ color: C.text, fontSize: 14, fontWeight: 700, width: 70, flexShrink: 0 }}>
-                            {o.code}
-                          </Typography>
-                          <Typography sx={{ color: C.textMuted, fontSize: 14, width: 90, flexShrink: 0 }} noWrap>
-                            {o.name}
-                          </Typography>
-                          <Box sx={{ flex: 1, minWidth: 40, height: 6, borderRadius: 999, bgcolor: C.track, overflow: 'hidden'}}>
-                            <Box sx={{ width: `${o.percent}%`, height: '100%', bgcolor: o.color }}/>
-                          </Box>
-                          <Typography sx={{ color: C.textMuted, fontSize: 13, width: 40, textAlign: 'right', flexShrink: 0 }}>
-                            {o.percent}%
-                          </Typography>
-                          <Box sx={{ flexShrink: 0 }}>
-                            <StatusChip label={getOrderStatusLabel(o.status)} color={getOrderStatusColor(o.status).color} colorText={colorText} />
-                          </Box>
-                        </Stack>
-                    )
+                        const colorText = (o.status === OrderStatus.PENDING_PRODUCTION || o.status === OrderStatus.PENDING_MANAGER_APPROVAL) ? '#000' : '#fff'
+                        return(
+                            <>
+                                {md ? (
+                                    <ProductionOrderCardMdDown order={o} colorText={colorText}/>
+                                ) : (
+                                    <Stack key={o.code} direction='row' alignItems='center' spacing={2}>
+                                        <Typography sx={{ color: C.text, fontSize: 14, fontWeight: 700, width: 70, flexShrink: 0 }}>
+                                            {o.code}
+                                        </Typography>
+                                        <Typography sx={{ color: C.textMuted, fontSize: 14, width: 90, flexShrink: 0 }} noWrap>
+                                            {o.name}
+                                        </Typography>
+                                        <Box sx={{ flex: 1, minWidth: 40, height: 6, borderRadius: 999, bgcolor: C.track, overflow: 'hidden'}}>
+                                            <Box sx={{ width: `${o.percent}%`, height: '100%', bgcolor: o.color }}/>
+                                        </Box>
+                                        <Typography sx={{ color: C.textMuted, fontSize: 13, width: 40, textAlign: 'right', flexShrink: 0 }}>
+                                            {o.percent}%
+                                        </Typography>
+                                        <Box sx={{ flexShrink: 0 }}>
+                                            <StatusChip label={getOrderStatusLabel(o.status)} color={getOrderStatusColor(o.status).color} colorText={colorText} />
+                                        </Box>
+                                    </Stack>
+                                )}
+                            </>
+                        )
                     })}
                   </CardDataDashboard>
                 </Grid>
@@ -383,18 +396,24 @@ const DashboardApplicationEmployee = () => {
                             {recentExchange.map((o) => {
                               const colorText = (o.status === ExchangeOrderStatus.PENDING_APPROVAL || o.status === ExchangeOrderStatus.AWAITING_PICKUP) ? '#000' : '#fff'
                               return (
-                                <Stack key={o.code} direction="row" alignItems="center" spacing={2}>
-                                    <Typography sx={{ color: C.text, fontSize: 14, fontWeight: 700, width: 70, flexShrink: 0 }}>
-                                        {o.code}
-                                    </Typography>
-                                    <Box sx={{ flex: 1, minWidth: 0 }}>
-                                        <Typography sx={{ color: C.text, fontSize: 14, fontWeight: 600 }} noWrap>{o.name}</Typography>
-                                        <Typography sx={{ color: C.textMuted, fontSize: 13 }} noWrap>{o.sub}</Typography>
-                                    </Box>
-                                    <Box sx={{ flexShrink: 0 }}>
-                                        <StatusChip colorText={colorText} label={getExchangeOrderStatusLabel(o.status)} color={getExchangeOrderStatusColor(o.status).color} />
-                                    </Box>
-                                </Stack>
+                                <>
+                                    {md ? (
+                                        <ExchangeOrderCardMdDown exchangeOrder={o} colorText={colorText}/>
+                                    ) : (
+                                        <Stack key={o.code} direction="row" alignItems="center" spacing={2}>
+                                            <Typography sx={{ color: C.text, fontSize: 14, fontWeight: 700, width: 70, flexShrink: 0 }}>
+                                                {o.code}
+                                            </Typography>
+                                            <Box sx={{ flex: 1, minWidth: 0 }}>
+                                                <Typography sx={{ color: C.text, fontSize: 14, fontWeight: 600 }} noWrap>{o.name}</Typography>
+                                                <Typography sx={{ color: C.textMuted, fontSize: 13 }} noWrap>{o.sub}</Typography>
+                                            </Box>
+                                            <Box sx={{ flexShrink: 0 }}>
+                                                <StatusChip colorText={colorText} label={getExchangeOrderStatusLabel(o.status)} color={getExchangeOrderStatusColor(o.status).color} />
+                                            </Box>
+                                        </Stack>
+                                    )}
+                                </>
                               )
                             })}
                         </Stack>
@@ -448,3 +467,54 @@ const DashboardApplicationEmployee = () => {
 };
 
 export default DashboardApplicationEmployee;
+
+const ProductionOrderCardMdDown = ({ order, colorText }: { order: {
+    code: string;
+    name: string;
+    percent: number;
+    status: string;
+    color: string;
+}, colorText: any }) => {
+    return(
+        <Stack direction='column' gap={1}>
+            <Stack display='flex' justifyContent='space-between'>
+                <Typography sx={{ color: C.text, fontSize: 14, fontWeight: 700 }}>
+                    {order.code} · {order.name}
+                </Typography>
+                <Box sx={{ flexShrink: 0 }}>
+                    <StatusChip label={getOrderStatusLabel(order.status)} color={getOrderStatusColor(order.status).color} colorText={colorText} />
+                </Box>
+            </Stack>
+            <Stack direction='row' alignItems='center' spacing={2}>
+                <Box sx={{ flex: 1, height: 6, borderRadius: 999, bgcolor: C.track, overflow: 'hidden' }}>
+                    <Box sx={{ width: `${order.percent}%`, height: '100%', bgcolor: order.color }}/>
+                </Box>
+                <Typography sx={{ color: C.textMuted, fontSize: 13, width: 40, textAlign: 'right' }}>
+                    {order.percent}%
+                </Typography>   
+            </Stack>
+        </Stack>
+    )
+}
+
+const ExchangeOrderCardMdDown = ({ exchangeOrder, colorText } : { exchangeOrder: {
+    code: string;
+    name: string;
+    sub: string;
+    status: string;
+    color: string;
+}, colorText: any }) => {
+    return(
+        <Stack display='flex' justifyContent='space-between'>
+            <Stack direction='column'>
+                <Typography sx={{ color: C.text, fontSize: 14, fontWeight: 700 }}>
+                    {exchangeOrder.code} · {exchangeOrder.name}
+                </Typography>
+                <Typography sx={{ color: C.textMuted, fontSize: 13 }}>{exchangeOrder.sub}</Typography>
+            </Stack>
+            <Box sx={{ flexShrink: 0 }}>
+                <StatusChip label={getExchangeOrderStatusLabel(exchangeOrder.status)} color={getExchangeOrderStatusColor(exchangeOrder.status).color} colorText={colorText} />
+            </Box>
+        </Stack>
+    )
+}
