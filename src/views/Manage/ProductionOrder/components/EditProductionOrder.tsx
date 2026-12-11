@@ -13,6 +13,7 @@ import { IProduct } from "@/types/product";
 import { getAllProduct } from "@/services/product-service";
 import InputSelect from "@/components/InputSelect";
 import { updateOrderWithProduct } from "@/services/order-service";
+import dayjs from "dayjs";
 
 interface EditProductionOrderProps{
     open: boolean,
@@ -28,7 +29,7 @@ const EditProductionOrder = (props: EditProductionOrderProps) => {
     const [errors, setErrors] = useState<FormErrors>({});
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [formData, setFormData] = useState<FormDataOrder>({
-        code: order.code, name: order.name, productQuantity: order.productQuantity
+        code: order.code, name: order.name, productQuantity: order.productQuantity, note: null
     })
     const [allProducts, setAllProducts] = useState<IProduct[]>([])
     // Số lượng sản phẩm nhập vào + danh sách dòng sản phẩm render động
@@ -57,7 +58,7 @@ const EditProductionOrder = (props: EditProductionOrderProps) => {
     const reset = () => {
         setImageFile(null);
         setErrors({});
-        setFormData({ code: '', name: '', productQuantity: null });
+        setFormData({ code: '', name: '', productQuantity: null, note: null });
         setProducts([]);
     }
 
@@ -139,13 +140,15 @@ const EditProductionOrder = (props: EditProductionOrderProps) => {
                 code: formData.code,
                 name: formData.name,
                 productQuantity: Number(formData.productQuantity),
+                createdDate: dayjs(),
                 productsOrder: products.map((product) => ({
                     skuCode: product.skuCode,
                     name: product.name,
                     quantity: Number(product.quantity),
                     description: product.description ? product.description : null
                 })),
-                createdBy: profile ? profile?.id : null
+                createdBy: profile ? profile?.id : null,
+                note: null
             } 
             const res = await updateOrderWithProduct(order.id, payload);
             notify({

@@ -1,8 +1,8 @@
 import { useFetchData } from "@/hooks/useFetchData";
-import { approvedByManager, getOrdersPaginatedWithStatusPendingManagerApproval, getOrdersWithStatus } from "@/services/order-service";
+import { approvedByManager, getOrdersPaginatedWithStatusPendingManagerApproval, getOrdersWithStatus, rejectedByManager } from "@/services/order-service";
 import { IOrder } from "@/types/order";
 import { ArrowForward, CheckCircle, CheckCircleOutline, FilterList, HighlightOff, TaskAltOutlined } from "@mui/icons-material";
-import { Avatar, Box, Button, Chip, Divider, LinearProgress, Stack, Typography } from "@mui/material";
+import { Avatar, Box, Button, Chip, Divider, LinearProgress, Paper, Stack, Typography } from "@mui/material";
 import { ReactNode, useState } from "react";
 import avatar1 from '@/assets/images/users/avatar-1.png';
 import Grid from "@mui/material/Grid2"
@@ -15,6 +15,10 @@ import { getOrderStatusColor, getOrderStatusLabel, getRoleLabel } from "@/utils/
 import DateTime from "@/utils/DateTime";
 import FilterChip from "../../components/FilterChip";
 import { OrderStatus } from "@/constants/status";
+import dayjs, { Dayjs } from "dayjs";
+import useWebSocket from "@/hooks/useWebSocket";
+import DialogRejectedOrder from "../components/DialogRejectedOrder";
+import Page from "@/components/Page";
 
 
 const CardShell = ({ children }: { children: ReactNode }) => (
@@ -65,7 +69,7 @@ const ActionButtons = ({
   typePrimary,
   typeSecondary,
   onHandle,
-  orderId
+  order
 }: {
   primaryLabel: string;
   secondaryLabel: string;
@@ -74,13 +78,13 @@ const ActionButtons = ({
   primaryDisabled?: boolean;
   typePrimary: string;
   typeSecondary: string;
-  orderId: string;
-  onHandle: (type: string, orderId: string) => void;
+  order: IOrder;
+  onHandle: (type: string, order: IOrder) => void;
 }) => (
   <Stack direction="row" spacing={1.5} sx={{ mt: 'auto', pt: 2 }}>
     <Button
       key={typePrimary}
-      onClick={() => onHandle(typePrimary, orderId)}
+      onClick={() => onHandle(typePrimary, order)}
       fullWidth
       variant="contained"
       startIcon={primaryIcon}
@@ -100,7 +104,7 @@ const ActionButtons = ({
     </Button>
     <Button
       key={typeSecondary}
-      onClick={() => onHandle(typeSecondary, orderId)}
+      onClick={() => onHandle(typeSecondary, order)}
       fullWidth
       variant="outlined"
       startIcon={secondaryIcon}
@@ -120,7 +124,7 @@ const ActionButtons = ({
 );
 
 // Thẻ đơn hàng sản xuất
-const ProductionCard = ({ order, onHandle, title, from }: { from?: string, title: string, order: IOrder, onHandle: (type: string, orderId: string) => void; }) => (
+const ProductionCard = ({ order, onHandle, title, from }: { from?: string, title: string, order: IOrder, onHandle: (type: string, order: IOrder) => void }) => (
   <CardShell>
     <CardHeader
       code={order.code}
@@ -161,16 +165,22 @@ const ProductionCard = ({ order, onHandle, title, from }: { from?: string, title
         </Stack>
       ))}
     </Stack>
-    {from && (<Divider sx={{ border: `1px solid ${C.border}`, mt: 2 }}/>)}
+    <Divider sx={{ border: `1px solid ${C.border}`, mt: 2 }}/>
+    {order.isRejected && (
+      <Paper sx={{ display: 'flex', flexDirection: 'row', border: `1px solid ${C.red}`, bgcolor: C.bgMuted, gap: 1, p: 1.5 }}>
+        <Typography sx={{ color: C.textMuted, fontSize: 14 }} noWrap>Lý do từ chối: </Typography>
+        <Typography sx={{ color: C.text, fontSize: 14 }} noWrap>{order.reasonRejected}</Typography>
+      </Paper>
+    )}
     {from && (
       <ActionButtons
-        orderId={order.id}
+        order={order}
         typePrimary='gui-duyet'
         typeSecondary='tu-choi'
         primaryLabel="Duyệt"
         secondaryLabel="Từ chối"
         primaryIcon={<CheckCircleOutline sx={{ fontSize: 18 }} />}
-        secondaryIcon={<HighlightOff sx={{ fontSize: 18 }} />}
+        secondaryIcon={<HighlightOff color="error" sx={{ fontSize: 18 }} />}
         onHandle={onHandle}
       />
     )}
@@ -182,6 +192,7 @@ const ProductionApproval = () => {
     const { profile } = useAuth();
     const [orderId, setOrderId] = useState<string>('')
     const [activeTableFilter, setActiveTableFilter] = useState('all');
+    const [rejectOrder, setRejectOrder] = useState<{ open: boolean, order: IOrder | null }>({ open: false, order: null });
     const {
         listData: listOrdersWithPendingManagerApproval,
         loading,
@@ -200,17 +211,33 @@ const ProductionApproval = () => {
         listData: listOrdersWithStatus,
         fetchData: fetchOrdersWithStatus,
         total: totalOrdersWithStatus,
+        page: pageOrdersWithStatus,
+        rowsPerPage: rowsPerPageOrdersWithStatus
     } = useFetchData<IOrder>((params) => getOrdersWithStatus(params), 6);
+
+  // Realtime: BE broadcast { event, data } qua ws://<host>/ws (không cần token)
+  useWebSocket({
+    path: "/ws",
+    withToken: false,
+    onMessage: (msg) => {
+      // BE gửi event 'production_orders:updated' kèm snapshot { data, statusCounts } ở msg.data
+      if (msg?.event === "production-orders-in-role-manager:updated" && msg.data) {
+        fetchData(page, rowsPerPage)
+        fetchOrdersWithStatus(pageOrdersWithStatus, rowsPerPageOrdersWithStatus)
+      }
+      // event 'connected' và các event khác: bỏ qua
+    },
+  });
     
-    const onHandlePrimaryButton = (type: string, orderId: string) => {
-        if(!orderId) return;
+    const onHandlePrimaryButton = (type: string, order: IOrder) => {
+        if(!order) return;
         switch (type) {
             case 'gui-duyet':
-                handleApprovedByManager(orderId)
-                break;
-        
-            default:
-                break;
+              handleApprovedByManager(order.id)
+              break;
+            case 'tu-choi':
+              setRejectOrder({ open: true, order: order })
+              break;
         }
     }
 
@@ -220,9 +247,10 @@ const ProductionApproval = () => {
           const status = 'manager_approved'
           const userId = profile && profile.id
           if(!userId) return;
-          const payload: { status: string, approvedBy: string} = {
+          const payload: { status: string, approvedBy: string, approvedDate: Dayjs } = {
             status: status,
-            approvedBy: userId
+            approvedBy: userId,
+            approvedDate: dayjs()
           }
           const res = await approvedByManager(orderId, payload)
         notify({
@@ -240,7 +268,37 @@ const ProductionApproval = () => {
         }
     }
 
+  const handleReject = async(reason: string) => {
+    setLoading(true)
+    try {
+      const status = 'manager_rejected'
+      const userId = profile && profile.id
+      if(!userId) return;
+      const payload: { type: string, status: string, approvedBy: string, reasonRejected: string, rejectedDate: Dayjs } = {
+        type: 'production-order',
+        status,
+        approvedBy: userId,
+        reasonRejected: reason,
+        rejectedDate: dayjs()
+      }
+      const res = rejectOrder.order && await rejectedByManager(rejectOrder.order.id, payload)
+      notify({
+        message: res.message,
+        severity: 'success'
+      })
+      setRejectOrder({ open: false, order: null })
+    } catch (error: any) {
+      notify({
+        message: error.message,
+        severity: 'error'
+      })
+    } finally {
+      setLoading(false)
+    }
+    
+  }
     return(
+      <Page title="Duyệt sản xuất">
         <Box
             sx={{
                 bgcolor: C.bg,
@@ -268,7 +326,7 @@ const ProductionApproval = () => {
                 <ProductionCard 
                   from="order-pending"
                   order={order} onHandle={onHandlePrimaryButton} 
-                  title={`${getRoleLabel(order.createdBy.role)} tạo - Gửi lúc ${DateTime.Format(order.createdAt)}`}
+                  title={`${getRoleLabel(order.createdBy.role)} ${order.createdBy.fullName} tạo - Gửi lúc ${DateTime.Format(order.createdAt)}`}
                 />
               </Grid>
             ))}
@@ -286,7 +344,46 @@ const ProductionApproval = () => {
               </Grid>
             ))}
           </Grid>
+          {rejectOrder.open && rejectOrder.order && (
+            <DialogRejectedOrder
+              open={rejectOrder.open}
+              onClose={() => { setRejectOrder({ open: false, order: null })}}
+              onReject={handleReject}
+            >
+              <Typography sx={{ color: C.textMuted, fontSize: 14 }}>
+                Nhân viên sale sẽ nhận được thông báo kèm lý do. Đơn chuyển sang mục Đơn hàng đã duyệt với trạng thái Bị từ chối.
+              </Typography>
+              <Box bgcolor={C.bgMuted} border={`1px solid ${C.border}`} p={2} borderRadius={2}>
+                <Grid container spacing={2}>
+                  <Grid size={{ xs: 12, md: 6 }}>
+                    <Typography sx={{ color: C.textMuted, fontSize: 15}}>Mã đơn</Typography>
+                    <Typography sx={{ color: C.text, fontSize: 16}}>{rejectOrder.order.code}</Typography>
+                  </Grid>
+                  <Grid size={{ xs: 12, md: 6 }}>
+                    <Typography sx={{ color: C.textMuted, fontSize: 15}}>Tên đơn hàng</Typography>
+                    <Typography sx={{ color: C.text, fontSize: 16}}>{rejectOrder.order.name}</Typography>
+                  </Grid>
+                  <Grid size={{ xs: 12, md: 6 }}>
+                    <Typography sx={{ color: C.textMuted, fontSize: 15}}>Người tạo</Typography>
+                    <Typography sx={{ color: C.text, fontSize: 16}}>{rejectOrder.order.createdBy.fullName}</Typography>
+                  </Grid>
+                  <Grid size={{ xs: 12, md: 6 }}>
+                    <Typography sx={{ color: C.textMuted, fontSize: 15}}>Trạng thái</Typography>
+                    <Chip
+                      label={getOrderStatusLabel(rejectOrder.order.status)}
+                      color={getOrderStatusColor(rejectOrder.order.status).color}
+                    />
+                  </Grid>
+                  <Grid size={12}>
+                    <Typography sx={{ color: C.textMuted, fontSize: 15}}>Số lượng sản phẩm</Typography>
+                    <Typography sx={{ color: C.text, fontSize: 16}}>{rejectOrder.order.productQuantity}</Typography>
+                  </Grid>
+                </Grid>
+              </Box>
+            </DialogRejectedOrder>
+          )}
         </Box>
+      </Page>  
     )
 }
 

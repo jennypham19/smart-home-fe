@@ -16,7 +16,7 @@ export interface OrderPayload {
         name: string,
         quantity: any,
         description: string | null
-    }[]
+    }[],
 }
 
 export interface DeliveryOrderPayload {
@@ -62,10 +62,23 @@ export interface IOrder{
         fullName: string,
         role: string
     },
-    assignedTo: string,
+    assignedTo: {
+        fullName: string,
+        role: string
+    },
+    isOrderShippingCreated: boolean,
+    isApproved: boolean,
+    isRejected: boolean,
+    reasonRejected: string,
+    isArchived: boolean,
+    packingDate: string | null,
+    createdDate: string,
+    approvedDate: string | null,
+    note: string,
+    cancelledReason: string,
+    rejectedDate: string | null,
     createdAt?: string,
     updatedAt?: string,
-    isOrderShippingCreated: boolean,
     products: {
         id: string,
         name: string,

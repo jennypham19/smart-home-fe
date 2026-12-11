@@ -37,6 +37,7 @@ export const getOrderStatusColor = (status: string | null) => {
   switch (status) {
     case OrderStatus.REJECTED:
     case OrderStatus.MANAGER_REJECTED:
+    case OrderStatus.CANCELLED:
       return { color: 'error' as const };
 
     case OrderStatus.PENDING_PRODUCTION:

@@ -187,7 +187,6 @@ const AddProductionOrder = (props: AddProductionOrderProps) => {
                 })),
                 createdBy: profile ? profile?.id : null
             }   
-            console.log("payload: ", payload);
             const res = await createOrder(payload);
             notify({
                 message: res.message,

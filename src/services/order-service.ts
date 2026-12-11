@@ -3,6 +3,7 @@ import HttpClient from '@/utils/HttpClient';
 import { GetParams, PaginatedResponse } from './base-service';
 import { ProductPayload } from '@/types/product';
 import { BodyPayload, IExchangeOrder, IOrder, OrderPayload } from '@/types/order';
+import { Dayjs } from 'dayjs';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api'; 
 const prefix = `${API_BASE_URL}/api/orders`;
@@ -34,6 +35,20 @@ export interface TotalOrdersAndExchangeOrdersResponse {
     rejected: number,
     all: number
   }
+}
+
+export interface ArchivedProductionOrderPayload {
+  type: string,
+  archivedBy: string,
+  archivedDate: Dayjs,
+  archivedReason: string
+}
+
+export interface CancelledProductionOrderPayload {
+  type: string,
+  cancelledBy: string,
+  cancelledDate: Dayjs,
+  cancelledReason: string
 }
 
 // API sinh mã đơn hàng
@@ -337,8 +352,18 @@ export const approvedByAppEmployee = (id: string, status: string) => {
 }
 
 // Duyệt bởi quản lý
-export const approvedByManager = (id: string, payload: {status: string, approvedBy: string }) => {
+export const approvedByManager = (id: string, payload: {status: string, approvedBy: string, approvedDate: Dayjs }) => {
   return HttpClient.patch<HttpResponse>(`${prefix}/order-approved-by-manager/${id}`, payload as any)
+}
+
+// Từ chối bởi quản lý
+export const rejectedByManager = (id: string, payload: { type: string, status: string, approvedBy: string, reasonRejected: string, rejectedDate: Dayjs  }) => {
+  return HttpClient.patch<HttpResponse>(`${prefix}/order-rejected-by-manager/${id}`, payload as any)
+}
+
+// Lưu trữ đơn hàng
+export const archivedOrder = (id: string, payload: ArchivedProductionOrderPayload) => {
+  return HttpClient.patch<HttpResponse>(`${prefix}/order-archived/${id}`, payload as any)
 }
 
 // Chỉnh sửa lại đơn hàng
@@ -369,4 +394,9 @@ export const deleteOrderWithStatusPendingManagerApproval = (id: string) => {
 // Duyệt đơn giao nhận bởi quản lý
 export const approvedExchangeOrderByManager = (id: string, payload: {status: string, approvedBy: string }) => {
   return HttpClient.patch<HttpResponse>(`${prefix}/exchange-order-approved-by-manager/${id}`, payload as any)
+}
+
+// Hủy đơn hàng ở trạng thái chờ phê duyệt
+export const cancelledOrSendApprovalProductionOrder= (id: string, payload: CancelledProductionOrderPayload) => {
+  return HttpClient.patch<HttpResponse>(`${prefix}/production-order-cancelled-or-send-approval/${id}`, payload as any)
 }

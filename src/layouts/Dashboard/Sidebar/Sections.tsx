@@ -1,7 +1,7 @@
 import { TFunction } from 'i18next';
 
 import type { SvgIconComponent } from '@mui/icons-material';
-import { ArchiveOutlined, HomeOutlined, PeopleOutline, PeopleOutlined } from '@mui/icons-material';
+import { ArchiveOutlined, DoNotDisturb, HomeOutlined, PeopleOutline, PeopleOutlined } from '@mui/icons-material';
 
 import { ROUTE_PATH } from '@/constants/routes';
 import { ROLE } from '@/constants/roles';
@@ -75,6 +75,11 @@ const ManagerSidebars = (): Section[] => [
         title: 'Duyệt giao nhận',
         path: `${ROUTE_PATH.MANAGE}/${ROUTE_PATH.MANAGE_EXCHANGE_APPROVAL}`,
         icon: HomeOutlined        
+      },
+      {
+        title: "Duyệt đơn hủy",
+        path: `${ROUTE_PATH.MANAGE}/${ROUTE_PATH.MANAGE_CANCELLED_ORDER_APPROVAL}`,
+        icon: DoNotDisturb
       },
       {
         title: 'Đơn hoàn thành',
