@@ -1,8 +1,8 @@
 import type { HttpResponse } from '@/types/common';
 import HttpClient from '@/utils/HttpClient';
-import { GetParams, PaginatedResponse } from './base-service';
+import { GetParams, GetParamsWithStatus, PaginatedResponse } from './base-service';
 import { ProductPayload } from '@/types/product';
-import { BodyPayload, IExchangeOrder, IOrder, OrderPayload } from '@/types/order';
+import { BodyPayload, IArchiveOrder, ICancellationTicket, IExchangeOrder, IOrder, OrderPayload } from '@/types/order';
 import { Dayjs } from 'dayjs';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api'; 
@@ -49,6 +49,11 @@ export interface CancelledProductionOrderPayload {
   cancelledBy: string,
   cancelledDate: Dayjs,
   cancelledReason: string
+}
+
+export interface ApprovedCancellationTicketPayload {
+  approvedBy: string,
+  approvedDate: Dayjs
 }
 
 // API sinh mã đơn hàng
@@ -399,4 +404,55 @@ export const approvedExchangeOrderByManager = (id: string, payload: {status: str
 // Hủy đơn hàng ở trạng thái chờ phê duyệt
 export const cancelledOrSendApprovalProductionOrder= (id: string, payload: CancelledProductionOrderPayload) => {
   return HttpClient.patch<HttpResponse>(`${prefix}/production-order-cancelled-or-send-approval/${id}`, payload as any)
+}
+
+// Duyệt hủy đơn hàng bởi quản lý khi đơn hàng ở trạng thái đã duyệt
+export const approvedCancellationTicketsByManager = (id: string, payload: ApprovedCancellationTicketPayload) => {
+  return HttpClient.patch<HttpResponse>(`${prefix}/cancellation-ticket-approved-by-manager/${id}`, payload as any)
+}
+
+// Lấy danh sách phiếu yêu cầu huỷ đơn (phân trang) theo trạng thái pending_approval & approved
+export const getCancellationTickets = async(getParams: GetParams) : Promise<HttpResponse<PaginatedResponse<ICancellationTicket>>>=> {
+  const url = `${prefix}/list-cancellation-tickets`;
+  const params: Record<string, any> = {
+    page: getParams.page,
+    limit: getParams.limit,
+  }
+  if(getParams.status) {
+    params.status = getParams.status
+  };
+  const response = await HttpClient.get<{
+    success: boolean,
+    message: string,
+    data: PaginatedResponse<ICancellationTicket>
+  }>(url, { params });
+  
+  if(response.data && response.success && response.data){
+    return response;
+  }else{
+    throw new Error(response.message || 'Failed to fetch list user');
+  }
+}
+
+// Lấy danh sách đơn lưu trữ ở role nhân viên tạo đơn
+export const getArchiveOrder= async(getParams: GetParams) : Promise<HttpResponse<PaginatedResponse<IArchiveOrder>>>=> {
+  const url = `${prefix}/list-archive-orders`;
+  const params: Record<string, any> = {
+    page: getParams.page,
+    limit: getParams.limit,
+  }
+  if(getParams.searchTerm && getParams.searchTerm.trim()) {
+    params.searchTerm = getParams.searchTerm
+  };
+  const response = await HttpClient.get<{
+    success: boolean,
+    message: string,
+    data: PaginatedResponse<IArchiveOrder>
+  }>(url, { params });
+  
+  if(response.data && response.success && response.data){
+    return response;
+  }else{
+    throw new Error(response.message || 'Failed to fetch list archive orders');
+  }
 }

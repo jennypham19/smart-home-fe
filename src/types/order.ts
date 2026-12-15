@@ -120,3 +120,44 @@ export interface IExchangeOrder{
     updatedAt: string
     
 }
+
+export interface ICancellationTicket{
+    id: string,
+    status: string,
+    createdDate: string,
+    approvedDate: string,
+    createdBy: {
+        id: string,
+        fullName: string,
+        role: string
+    },
+    approvedBy: {
+        id: string,
+        fullName: string,
+        role: string
+    },
+    order: IOrder,
+    createdAt: string,
+    updatedAt: string
+}
+
+
+export interface IArchiveOrder{
+    id: string,
+    order: {
+        code: string,
+        name: string,
+        productQuantity: number
+    },
+    archivedDate: string,
+    archiveBy: {
+        fullName: string,
+        role: string
+    },
+    archivedReason: string,
+    note: string,
+    type: string,
+    status: string,
+    createdAt: string,
+    updatedAt: string
+}
