@@ -53,19 +53,11 @@ import EditProduct from './components/EditProduct';
 /* ------------------------------------------------------------------ */
 type Stat = {
   label: string;
-  value: string;
+  value: any;
   delta: string;
   up: boolean;
   icon: ReactNode;
 };
-
-const stats: Stat[] = [
-  { label: 'Tổng sản phẩm', value: '1200', delta: '+10%', up: true, icon: <ShoppingBasketOutlined /> },
-  { label: 'Sản phẩm còn lại', value: '1000', delta: '-10%', up: false, icon: <ShoppingBasketOutlined /> },
-  { label: 'Sản phẩm hết hàng', value: '200', delta: '+30%', up: true, icon: <Inventory2Outlined /> },
-  { label: 'Tương tác tổng', value: '2.110.000', delta: '-10%', up: false, icon: <InsightsOutlined /> },
-];
-
 
 /* ------------------------------------------------------------------ */
 /* Sub-components                                                      */
@@ -208,6 +200,14 @@ const Product = () => {
     setLoading
   } = useFetchData<IProduct>((params) => getProducts(params),5);
 
+  const stats: Stat[] = [
+    { label: 'Tổng số sản phẩm', value: total, delta: '+10%', up: true, icon: <ShoppingBasketOutlined /> },
+    { label: 'Số sản phẩm còn lại', value: 1000, delta: '-10%', up: false, icon: <ShoppingBasketOutlined /> },
+    { label: 'Số sản phẩm hết hàng', value: 200, delta: '+30%', up: true, icon: <Inventory2Outlined /> },
+    { label: 'Tổng tồn kho', value: 200, delta: '+30%', up: true, icon: <Inventory2Outlined /> },
+    { label: 'Tương tác tổng', value: '2.110.000', delta: '-10%', up: false, icon: <InsightsOutlined /> },
+  ];
+
   // Realtime: BE broadcast { event, data } qua ws://<host>/ws (không cần token)
   useWebSocket({
     path: "/ws",
@@ -324,7 +324,7 @@ const Product = () => {
             {((profile?.role === ROLE.ADMIN) || (profile?.role === ROLE.MANAGER) || (profile?.role === ROLE.APPLICATION_EMPLOYEE)) && (
               <Grid container spacing={{ xs: 2, md: 3 }} sx={{ mb: 3 }}>
                 {stats.map((stat) => (
-                  <Grid key={stat.label} size={{ xs: 12, sm: 6, md: 3 }}>
+                  <Grid key={stat.label} size={{ xs: 12, sm: 6, md: 2.4 }}>
                     <StatCard stat={stat} />
                   </Grid>
                 ))}

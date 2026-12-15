@@ -1,8 +1,9 @@
 import type { HttpResponse } from '@/types/common';
 import HttpClient from '@/utils/HttpClient';
-import { GetParams, PaginatedResponse } from './base-service';
+import { GetParams, GetParamsWithStatus, PaginatedResponse } from './base-service';
 import { ProductPayload } from '@/types/product';
-import { BodyPayload, IExchangeOrder, IOrder, OrderPayload } from '@/types/order';
+import { BodyPayload, IArchiveOrder, ICancellationTicket, IExchangeOrder, IOrder, OrderPayload } from '@/types/order';
+import { Dayjs } from 'dayjs';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api'; 
 const prefix = `${API_BASE_URL}/api/orders`;
@@ -34,6 +35,25 @@ export interface TotalOrdersAndExchangeOrdersResponse {
     rejected: number,
     all: number
   }
+}
+
+export interface ArchivedProductionOrderPayload {
+  type: string,
+  archivedBy: string,
+  archivedDate: Dayjs,
+  archivedReason: string
+}
+
+export interface CancelledProductionOrderPayload {
+  type: string,
+  cancelledBy: string,
+  cancelledDate: Dayjs,
+  cancelledReason: string
+}
+
+export interface ApprovedCancellationTicketPayload {
+  approvedBy: string,
+  approvedDate: Dayjs
 }
 
 // API sinh mã đơn hàng
@@ -337,8 +357,18 @@ export const approvedByAppEmployee = (id: string, status: string) => {
 }
 
 // Duyệt bởi quản lý
-export const approvedByManager = (id: string, payload: {status: string, approvedBy: string }) => {
+export const approvedByManager = (id: string, payload: {status: string, approvedBy: string, approvedDate: Dayjs }) => {
   return HttpClient.patch<HttpResponse>(`${prefix}/order-approved-by-manager/${id}`, payload as any)
+}
+
+// Từ chối bởi quản lý
+export const rejectedByManager = (id: string, payload: { type: string, status: string, approvedBy: string, reasonRejected: string, rejectedDate: Dayjs  }) => {
+  return HttpClient.patch<HttpResponse>(`${prefix}/order-rejected-by-manager/${id}`, payload as any)
+}
+
+// Lưu trữ đơn hàng
+export const archivedOrder = (id: string, payload: ArchivedProductionOrderPayload) => {
+  return HttpClient.patch<HttpResponse>(`${prefix}/order-archived/${id}`, payload as any)
 }
 
 // Chỉnh sửa lại đơn hàng
@@ -369,4 +399,60 @@ export const deleteOrderWithStatusPendingManagerApproval = (id: string) => {
 // Duyệt đơn giao nhận bởi quản lý
 export const approvedExchangeOrderByManager = (id: string, payload: {status: string, approvedBy: string }) => {
   return HttpClient.patch<HttpResponse>(`${prefix}/exchange-order-approved-by-manager/${id}`, payload as any)
+}
+
+// Hủy đơn hàng ở trạng thái chờ phê duyệt
+export const cancelledOrSendApprovalProductionOrder= (id: string, payload: CancelledProductionOrderPayload) => {
+  return HttpClient.patch<HttpResponse>(`${prefix}/production-order-cancelled-or-send-approval/${id}`, payload as any)
+}
+
+// Duyệt hủy đơn hàng bởi quản lý khi đơn hàng ở trạng thái đã duyệt
+export const approvedCancellationTicketsByManager = (id: string, payload: ApprovedCancellationTicketPayload) => {
+  return HttpClient.patch<HttpResponse>(`${prefix}/cancellation-ticket-approved-by-manager/${id}`, payload as any)
+}
+
+// Lấy danh sách phiếu yêu cầu huỷ đơn (phân trang) theo trạng thái pending_approval & approved
+export const getCancellationTickets = async(getParams: GetParams) : Promise<HttpResponse<PaginatedResponse<ICancellationTicket>>>=> {
+  const url = `${prefix}/list-cancellation-tickets`;
+  const params: Record<string, any> = {
+    page: getParams.page,
+    limit: getParams.limit,
+  }
+  if(getParams.status) {
+    params.status = getParams.status
+  };
+  const response = await HttpClient.get<{
+    success: boolean,
+    message: string,
+    data: PaginatedResponse<ICancellationTicket>
+  }>(url, { params });
+  
+  if(response.data && response.success && response.data){
+    return response;
+  }else{
+    throw new Error(response.message || 'Failed to fetch list user');
+  }
+}
+
+// Lấy danh sách đơn lưu trữ ở role nhân viên tạo đơn
+export const getArchiveOrder= async(getParams: GetParams) : Promise<HttpResponse<PaginatedResponse<IArchiveOrder>>>=> {
+  const url = `${prefix}/list-archive-orders`;
+  const params: Record<string, any> = {
+    page: getParams.page,
+    limit: getParams.limit,
+  }
+  if(getParams.searchTerm && getParams.searchTerm.trim()) {
+    params.searchTerm = getParams.searchTerm
+  };
+  const response = await HttpClient.get<{
+    success: boolean,
+    message: string,
+    data: PaginatedResponse<IArchiveOrder>
+  }>(url, { params });
+  
+  if(response.data && response.success && response.data){
+    return response;
+  }else{
+    throw new Error(response.message || 'Failed to fetch list archive orders');
+  }
 }

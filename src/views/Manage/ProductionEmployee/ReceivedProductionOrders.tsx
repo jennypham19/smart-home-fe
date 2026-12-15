@@ -85,7 +85,7 @@ const ReceivedProductionOrders = () => {
                                     <ProductCardReceivedOrder
                                         order={order}
                                     >
-                                        {!order.assignedTo && (
+                                        {(!order.assignedTo) && (
                                             <Button
                                                 onClick={() => handleReceivedOrder(order.id)}
                                                 fullWidth

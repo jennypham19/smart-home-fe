@@ -12,7 +12,7 @@ import Grid from "@mui/material/Grid2"
 import { ROUTE_PATH } from "@/constants/routes";
 import useAuth from "@/hooks/useAuth";
 import DateTime from "@/utils/DateTime";
-import dayjs from "dayjs";
+import dayjs, { Dayjs } from "dayjs";
 import CardDataDashboard, { SeeAll } from "../ApplicationEmployee/components/CardDataDashboard";
 import IconButton from "@/components/IconButton/IconButton";
 import { ITotalOrderForDashboard } from "@/types/dashboard";
@@ -321,9 +321,10 @@ const DashboardManager= () => {
           const status = 'manager_approved'
           const userId = profile && profile.id
           if(!userId) return;
-          const payload: { status: string, approvedBy: string} = {
+          const payload: { status: string, approvedBy: string, approvedDate: Dayjs} = {
             status: status,
-            approvedBy: userId
+            approvedBy: userId,
+            approvedDate: dayjs()
           }
           const res = await approvedByManager(orderId, payload)
         notify({

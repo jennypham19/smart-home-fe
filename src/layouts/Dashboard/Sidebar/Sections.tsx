@@ -1,7 +1,7 @@
 import { TFunction } from 'i18next';
 
 import type { SvgIconComponent } from '@mui/icons-material';
-import { HomeOutlined, PeopleOutline, PeopleOutlined } from '@mui/icons-material';
+import { ArchiveOutlined, DoNotDisturb, HomeOutlined, PeopleOutline, PeopleOutlined } from '@mui/icons-material';
 
 import { ROUTE_PATH } from '@/constants/routes';
 import { ROLE } from '@/constants/roles';
@@ -77,10 +77,20 @@ const ManagerSidebars = (): Section[] => [
         icon: HomeOutlined        
       },
       {
+        title: "Duyệt đơn hủy",
+        path: `${ROUTE_PATH.MANAGE}/${ROUTE_PATH.MANAGE_CANCELLED_ORDER_APPROVAL}`,
+        icon: DoNotDisturb
+      },
+      {
         title: 'Đơn hoàn thành',
         path: `${ROUTE_PATH.MANAGE}/${ROUTE_PATH.MANAGE_COMPLETED_ORDER}`,
         icon: HomeOutlined        
-      }
+      },
+      {
+        title: 'Đơn lưu trữ',
+        path: `${ROUTE_PATH.MANAGE}/${ROUTE_PATH.MANAGE_ARCHIVE_ORDER}`,
+        icon: ArchiveOutlined
+      },
     ]
   }
 ]
@@ -104,6 +114,11 @@ const ApplicationEmployeeSidebars = (): Section[] => [
         title: 'Đơn giao nhận',
         path: `${ROUTE_PATH.MANAGE}/${ROUTE_PATH.MANAGE_EXCHANGE_ORDER}`,
         icon: HomeOutlined        
+      },
+      {
+        title: 'Đơn lưu trữ',
+        path: `${ROUTE_PATH.MANAGE}/${ROUTE_PATH.MANAGE_ARCHIVE_ORDER}`,
+        icon: ArchiveOutlined
       },
       {
         title: 'Sản phẩm',
@@ -135,6 +150,11 @@ const ProductionEmployeeSidebars = (): Section[] => [
         icon: HomeOutlined        
       },
       {
+        title: 'Đơn lưu trữ',
+        path: `${ROUTE_PATH.MANAGE}/${ROUTE_PATH.MANAGE_ARCHIVE_ORDER}`,
+        icon: ArchiveOutlined
+      },
+      {
         title: 'Sản phẩm',
         path: `${ROUTE_PATH.MANAGE}/${ROUTE_PATH.MANAGE_PRODUCT}`,
         icon: HomeOutlined
@@ -143,7 +163,7 @@ const ProductionEmployeeSidebars = (): Section[] => [
   }
 ]
 
-// sidebar của nhân viên nhập đơn
+// sidebar của nhân viên nhập kho
 const ExchangeEmployeeSidebars = (): Section[] => [
   {
     section: null,

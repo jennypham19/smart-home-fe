@@ -52,7 +52,8 @@ export const OrderStatus = {
   REJECTED: 'rejected',
   PENDING_MANAGER_APPROVAL: 'pending_manager_approval',
   MANAGER_APPROVED: 'manager_approved',
-  MANAGER_REJECTED: 'manager_rejected'
+  MANAGER_REJECTED: 'manager_rejected',
+  CANCELLED: 'cancelled'
 }
 
 export type OrderStatus = typeof OrderStatus[keyof typeof OrderStatus];
@@ -66,7 +67,8 @@ export const ORDER_STATUS_LABEL: { [key in OrderStatus]: string } = {
   [OrderStatus.REJECTED]: 'Từ chối',
   [OrderStatus.PENDING_MANAGER_APPROVAL]: 'Chờ quản lý duyệt',
   [OrderStatus.MANAGER_APPROVED]: 'Quản lý duyệt',
-  [OrderStatus.MANAGER_REJECTED]: 'Quản lý từ chối'
+  [OrderStatus.MANAGER_REJECTED]: 'Quản lý từ chối',
+  [OrderStatus.CANCELLED]: 'Khách hàng hủy'
 }
 
 export const ExchangeOrderStatus = {

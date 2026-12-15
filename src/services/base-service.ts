@@ -12,3 +12,9 @@ export interface GetParams {
     searchTerm?: string,
     status?: string
 }
+
+export interface GetParamsWithStatus {
+    page: number,
+    limit: number,
+    status?: string
+}

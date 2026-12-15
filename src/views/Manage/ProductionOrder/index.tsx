@@ -20,6 +20,8 @@ import {
 import Grid from '@mui/material/Grid2';
 import {
   Add,
+  ArchiveOutlined,
+  CancelOutlined,
   CheckCircle,
   CheckCircleOutline,
   DeleteOutline,
@@ -37,7 +39,7 @@ import {
 import avatar1 from '@/assets/images/users/avatar-1.png';
 import CustomPagination from '@/components/Pagination/CustomPagination';
 import AddProductionOrder from './components/AddProductionOrder';
-import { approvedByAppEmployee, deleteOrderWithStatusPendingManagerApproval, getOrders, handleGenerateOrderCode } from '@/services/order-service';
+import { approvedByAppEmployee, archivedOrder, ArchivedProductionOrderPayload, cancelledOrSendApprovalProductionOrder, CancelledProductionOrderPayload, deleteOrderWithStatusPendingManagerApproval, getOrders, handleGenerateOrderCode } from '@/services/order-service';
 import { useFetchData } from '@/hooks/useFetchData';
 import { IOrder } from '@/types/order';
 import { getOrderStatusColor, getOrderStatusLabel } from '@/utils/labelEntoVni';
@@ -51,22 +53,11 @@ import InformationProductionOrder from './components/InformationProductionOrder'
 import DialogConfirm from '@/views/components/DialogConfirm';
 import SectionHeader from '../components/SectionHeader';
 import TableActionButton from '../components/TableActionButton';
-
-/* ------------------------------------------------------------------ */
-/* Palette                                                             */
-/* ------------------------------------------------------------------ */
-const C = {
-  bg: '#0B1220',
-  surface: '#111A2E',
-  surfaceAlt: '#0E1726',
-  border: 'rgba(255,255,255,0.08)',
-  cyan: '#2FB7F6',
-  text: '#FFFFFF',
-  textMuted: '#9AA4B2',
-  green: '#22C55E',
-  red: '#EF4444',
-  track: 'rgba(255,255,255,0.12)',
-};
+import DialogArchivedOrder from '../components/DialogArchivedOrder';
+import { C } from '@/constants/colors';
+import useAuth from '@/hooks/useAuth';
+import dayjs from 'dayjs';
+import CancelProductionOrder from './components/CancelProductionOrder';
 
 /* ------------------------------------------------------------------ */
 /* Dữ liệu mẫu                                                         */
@@ -238,6 +229,7 @@ const ProductionCard = ({ order, onHandleButton }: { order: IOrder, onHandleButt
 
 /* ================================================================== */
 const ProductionOrder = () => {
+  const { profile } = useAuth();
   const [activeCardFilter, setActiveCardFilter] = useState('filter');
   const [activeTableFilter, setActiveTableFilter] = useState('filter');
   const [typeProductionOrder, setTypeProductionOrder] = useState<{ open: boolean, type: string | null }>({ open: false, type: null });
@@ -245,6 +237,7 @@ const ProductionOrder = () => {
   const [orderId, setOrderId] = useState<string>('')
   const notify = useNotification();
   const [order, setOrder] = useState<IOrder | null>(null);
+  const [cancelOrderType, setCancelOrderType] = useState<{ open: boolean, status: string | null}>({ open: false, status: null })
 
   const {
     listData,
@@ -294,40 +287,12 @@ const ProductionOrder = () => {
   const handleOpenTypeProductionOrder = (type: string | null, order: IOrder) => {
     if(type === null) return;
     setOrder(order)
-    switch (type) {
-      case 'edit':
-        setTypeProductionOrder({ open: true, type: 'edit' })
-        break;
-      case 'view':
-        setTypeProductionOrder({ open: true, type: 'view' })
-        break; 
-      case 'nhap-thong-tin':
-        setTypeProductionOrder({ open: true, type: 'nhap-thong-tin'})
-        break;
-      case 'delete':
-        setTypeProductionOrder({ open: true, type: 'delete'})
-    }
+    setTypeProductionOrder({ open: true, type: type })
   } 
 
   const handleCloseTypeProductionOrder = (type: string | null) => {
     if(type === null) return;
-    switch (type) {
-      case 'add':
-        setTypeProductionOrder({ open: false, type: 'add' })
-        break;
-      case 'edit':
-        setTypeProductionOrder({ open: false, type: 'edit' })
-        break;
-      case 'view':
-        setTypeProductionOrder({ open: false, type: 'view' })
-        break; 
-      case 'nhap-thong-tin':
-        setTypeProductionOrder({ open: false, type: 'nhap-thong-tin'})
-        break;
-      case 'delete':
-        setTypeProductionOrder({ open: false, type: 'delete'})
-        break;
-    }
+    setTypeProductionOrder({ open: false, type: type })
   } 
 
   const handleButton = (type: string, order: IOrder) => {
@@ -362,7 +327,75 @@ const ProductionOrder = () => {
         setLoading(false)
       }
     }
+  
+  const handleArchivedOrder = async(reason: string) => {
+    setLoading(true);
+    try {
+      const userId = profile && profile.id
+      if(!userId) return;
+      const payload: ArchivedProductionOrderPayload = {
+        type: 'production_order',
+        archivedBy: userId,
+        archivedDate: dayjs(),
+        archivedReason: reason
+      }
+      const res = order && await archivedOrder(order.id, payload)
+      notify({
+        message: res.message,
+        severity: 'success'
+      })
+      handleCloseTypeProductionOrder('luu-tru')
+    } catch (error: any) {
+      notify({
+        message: error.message,
+        severity: 'error'
+      })
+    } finally{
+      setLoading(false)
+    }
 
+  }
+
+  // Hủy đơn hàng
+  const handleOpenCancelOrder = (status: string, order: IOrder) => {
+    setCancelOrderType({ open: true, status: status });
+    setOrder(order)
+  }
+
+  const handleCloseCancelOrder = (status: string) => {
+    setCancelOrderType({ open: false, status: status });
+    setOrder(null)
+  }
+
+  const handleCancel = async(reason: string) => {
+    setLoading(true)
+    try {
+      const userId = profile && profile.id
+      if(!userId) return;
+      if(!cancelOrderType.status) return;
+      const cancelledPayload: CancelledProductionOrderPayload = {
+        type: cancelOrderType.status,
+        cancelledBy: userId,
+        cancelledDate: dayjs(),
+        cancelledReason: reason
+      }
+
+      const res = order && await cancelledOrSendApprovalProductionOrder(order.id, cancelledPayload)
+
+      notify({
+        message: cancelOrderType.status === OrderStatus.PENDING_MANAGER_APPROVAL ? "Hủy đơn hàng thành công" : "Gửi yêu cầu hủy đơn thành công",
+        severity: "success"
+      })
+      handleCloseCancelOrder(cancelOrderType.status)
+    } catch (error: any) {
+      notify({
+        message: error.message,
+        severity: 'error'
+      })
+    } finally{
+      setLoading(false)
+    }
+  }
   const completedOrder = listData.filter(order => order.status === OrderStatus.PRODUCTION_COMPLETED)
   return (
     <Box sx={{ bgcolor: C.bg, minHeight: '100%', p: { xs: 2, sm: 3, md: 4 } }}>
@@ -520,9 +553,9 @@ const ProductionOrder = () => {
                   </TableCell>
                   <TableCell sx={{ color: C.text, borderColor: C.border }}>{row.productQuantity}</TableCell>
                   <TableCell sx={{ color: C.text, borderColor: C.border }}>{row.process}%</TableCell>
-                  <TableCell sx={{ borderColor: C.border }}>
+                  <TableCell sx={{ borderColor: C.border, display: 'flex', flexDirection: 'row', gap: 1 }}>
                     <Chip
-                      label={getOrderStatusLabel(row.status)}
+                      label={`${getOrderStatusLabel(row.status)}`}
                       color={getOrderStatusColor(row.status).color}
                       size="small"
                       sx={{
@@ -530,6 +563,17 @@ const ProductionOrder = () => {
                         borderRadius: 999,
                       }}
                     />
+                    {row.status === OrderStatus.MANAGER_APPROVED && row.cancelledReason && (
+                    <Chip
+                      label="Chờ duyệt hủy đơn do khách yêu cầu"
+                      color="warning"
+                      size="small"
+                      sx={{
+                        fontWeight: 600,
+                        borderRadius: 999,
+                      }}
+                    />                     
+                    )}
                   </TableCell>
                   <TableCell align="center" sx={{ borderColor: C.border }}>
                     <Stack direction="row" spacing={1} justifyContent="center">
@@ -542,6 +586,15 @@ const ProductionOrder = () => {
                       )}
                       {(row.status === OrderStatus.PRODUCTION_COMPLETED && !row.isOrderShippingCreated) && (
                         <TableActionButton toolTip='Nhập thông tin' onHandleOpenButton={() => handleOpenTypeProductionOrder('nhap-thong-tin', row)} icon={<NearMeOutlined fontSize='small'/>} />
+                      )}
+                      {(row.status === OrderStatus.MANAGER_REJECTED || row.status === OrderStatus.CANCELLED) && (
+                        <TableActionButton toolTip='Lưu trữ' onHandleOpenButton={() => handleOpenTypeProductionOrder('luu-tru', row)} icon={<ArchiveOutlined fontSize='small'/>}/>
+                      )}
+                      {(row.status === OrderStatus.PENDING_MANAGER_APPROVAL) && (
+                        <TableActionButton toolTip='Hủy đơn' onHandleOpenButton={() => handleOpenCancelOrder(OrderStatus.PENDING_MANAGER_APPROVAL, row)} icon={<CancelOutlined fontSize='small' color='error'/>}/>
+                      )}
+                      {(row.status === OrderStatus.MANAGER_APPROVED && !row.cancelledReason) && (
+                        <TableActionButton toolTip='Hủy đơn' onHandleOpenButton={() => handleOpenCancelOrder(OrderStatus.MANAGER_APPROVED, row)} icon={<CancelOutlined fontSize='small' color='error'/>}/>
                       )}
                     </Stack>
                   </TableCell>
@@ -610,6 +663,58 @@ const ProductionOrder = () => {
           onAgree={handleDeleteOrder}
           onClose={() => handleCloseTypeProductionOrder('delete')}
           title={`Bạn chắc chắn muốn xóa đơn hàng ${order.code}?`}
+        />
+      )}
+      {typeProductionOrder.open && typeProductionOrder.type === 'luu-tru' && order && (
+        <DialogArchivedOrder
+          open={typeProductionOrder.open}
+          onClose={() => handleCloseTypeProductionOrder('luu-tru')}
+          onArchived={handleArchivedOrder}
+        >
+          <Typography sx={{ color: C.textMuted, fontSize: 14 }}>
+            Đơn sẽ chuyển sang mục Đơn lưu trữ và ẩn khỏi danh sách Đơn hàng sản xuất. Bạn có thể xem chi tiết.
+          </Typography>
+              <Box bgcolor={C.bg} border={`1px solid ${C.border}`} p={2} borderRadius={2}>
+                <Grid container spacing={2}>
+                  <Grid size={{ xs: 12, md: 6 }}>
+                    <Typography sx={{ color: C.textMuted, fontSize: 15}}>Mã đơn</Typography>
+                    <Typography sx={{ color: C.text, fontSize: 16}}>{order.code}</Typography>
+                  </Grid>
+                  <Grid size={{ xs: 12, md: 6 }}>
+                    <Typography sx={{ color: C.textMuted, fontSize: 15}}>Tên đơn hàng</Typography>
+                    <Typography sx={{ color: C.text, fontSize: 16}}>{order.name}</Typography>
+                  </Grid>
+                  <Grid size={{ xs: 12, md: 6 }}>
+                    <Typography sx={{ color: C.textMuted, fontSize: 15}}>Số lượng sản phẩm</Typography>
+                    <Typography sx={{ color: C.text, fontSize: 16}}>{order.productQuantity}</Typography>
+                  </Grid>
+                  <Grid size={{ xs: 12, md: 6 }}>
+                    <Typography sx={{ color: C.textMuted, fontSize: 15}}>Trạng thái</Typography>
+                    <Chip
+                      label={getOrderStatusLabel(order.status)}
+                      color={getOrderStatusColor(order.status).color}
+                    />
+                  </Grid>
+                </Grid>
+              </Box>
+        </DialogArchivedOrder>
+      )}
+      {cancelOrderType.open && cancelOrderType.status === OrderStatus.PENDING_MANAGER_APPROVAL && order && (
+        <CancelProductionOrder
+          open={cancelOrderType.open}
+          onClose={() => handleCloseCancelOrder(OrderStatus.PENDING_MANAGER_APPROVAL)}
+          order={order}
+          type={OrderStatus.PENDING_MANAGER_APPROVAL}
+          onCancel={handleCancel}
+        />
+      )}
+      {cancelOrderType.open && cancelOrderType.status === OrderStatus.MANAGER_APPROVED && order && (
+        <CancelProductionOrder
+          open={cancelOrderType.open}
+          onClose={() => handleCloseCancelOrder(OrderStatus.MANAGER_APPROVED)}
+          order={order}
+          type={OrderStatus.MANAGER_APPROVED}
+          onCancel={handleCancel}
         />
       )}
     </Box>

@@ -8,13 +8,15 @@ export interface OrderPayload {
     code: string;
     name: string;
     productQuantity: any;
+    note: string | null,
+    createdDate: Dayjs
     createdBy: string | null,
     productsOrder:{
         skuCode: string,
         name: string,
         quantity: any,
         description: string | null
-    }[]
+    }[],
 }
 
 export interface DeliveryOrderPayload {
@@ -60,10 +62,23 @@ export interface IOrder{
         fullName: string,
         role: string
     },
-    assignedTo: string,
+    assignedTo: {
+        fullName: string,
+        role: string
+    },
+    isOrderShippingCreated: boolean,
+    isApproved: boolean,
+    isRejected: boolean,
+    reasonRejected: string,
+    isArchived: boolean,
+    packingDate: string | null,
+    createdDate: string,
+    approvedDate: string | null,
+    note: string,
+    cancelledReason: string,
+    rejectedDate: string | null,
     createdAt?: string,
     updatedAt?: string,
-    isOrderShippingCreated: boolean,
     products: {
         id: string,
         name: string,
@@ -104,4 +119,45 @@ export interface IExchangeOrder{
     createdAt: string,
     updatedAt: string
     
+}
+
+export interface ICancellationTicket{
+    id: string,
+    status: string,
+    createdDate: string,
+    approvedDate: string,
+    createdBy: {
+        id: string,
+        fullName: string,
+        role: string
+    },
+    approvedBy: {
+        id: string,
+        fullName: string,
+        role: string
+    },
+    order: IOrder,
+    createdAt: string,
+    updatedAt: string
+}
+
+
+export interface IArchiveOrder{
+    id: string,
+    order: {
+        code: string,
+        name: string,
+        productQuantity: number
+    },
+    archivedDate: string,
+    archiveBy: {
+        fullName: string,
+        role: string
+    },
+    archivedReason: string,
+    note: string,
+    type: string,
+    status: string,
+    createdAt: string,
+    updatedAt: string
 }

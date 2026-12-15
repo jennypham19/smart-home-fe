@@ -42,6 +42,7 @@ export const C = {
   orange: '#F59E0B',
   base: '#1FA3E0',
   track: 'rgba(255,255,255,0.12)',
+  bgMuted: '#080b14'
 };
 
  // Nền mờ theo màu (dùng cho chip / tile icon)

@@ -13,6 +13,9 @@ import {
 } from "@mui/material";
 import Grid from "@mui/material/Grid2";
 import {
+  Archive,
+  ArrowForward,
+  ArrowForwardIos,
   CheckCircleOutline,
   LockOutlined,
   NearMeOutlined,
@@ -28,6 +31,7 @@ import PendingPackaging from "./components/PendingPackaging";
 import CompletedOrder from "./components/CompletedOrder";
 import Page from "@/components/Page";
 import useAuth from "@/hooks/useAuth";
+import { OrderStatus } from "@/constants/status";
 
 /* ------------------------------------------------------------------ */
 /* Palette                                                             */
@@ -89,8 +93,11 @@ const columns: ColumnConfig[] = [
     key: "in_production",
     title: "Đang đóng hàng",
     iconColor: C.yellow,
-    buttonLabel: "Tiếp tục đóng đơn",
-    buttonIcon: <CheckCircleOutline sx={{ fontSize: 18 }} />,
+    buttonLabel: "Đóng tiếp đơn",
+    buttonIcon: <>
+      <ArrowForwardIos sx={{ fontSize: 18 }} />
+      <ArrowForwardIos sx={{ fontSize: 18 }} />
+    </>,
   },
   {
     key: "production_completed",
@@ -143,22 +150,41 @@ const OrderCard = ({ order, column, onHandleOpen }: { order: OrderItem; column: 
       }}
     />
 
-    <Button
-      onClick={() => onHandleOpen(column.key, order.id)}
-      fullWidth
-      startIcon={column.buttonIcon}
-      sx={{
-        textTransform: "none",
-        fontWeight: 600,
-        borderRadius: 2,
-        py: 1,
-        color: "#fff",
-        background: C.btnGradient,
-        "&:hover": { background: C.btnGradient, filter: "brightness(1.08)" },
-      }}
-    >
-      {column.buttonLabel}
-    </Button>
+    <Stack direction='row'>
+      <Button
+        onClick={() => onHandleOpen(column.key, order.id)}
+        fullWidth
+        startIcon={column.buttonIcon}
+        sx={{
+          textTransform: "none",
+          fontWeight: 600,
+          borderRadius: 2,
+          py: 1,
+          color: "#fff",
+          background: C.btnGradient,
+          "&:hover": { background: C.btnGradient, filter: "brightness(1.08)" },
+        }}
+      >
+        {column.buttonLabel}
+      </Button>
+      {order.status === OrderStatus.PRODUCTION_COMPLETED && (
+        <Button
+          fullWidth
+          startIcon={<Archive/>}
+          sx={{
+            textTransform: "none",
+            fontWeight: 600,
+            borderRadius: 2,
+            py: 1,
+            color: "#fff",
+            background: C.btnGradient,
+            "&:hover": { background: C.btnGradient, filter: "brightness(1.08)" },
+          }}
+        >
+          Lưu trữ
+        </Button>
+      )}
+    </Stack>
   </Box>
 );
 
@@ -217,17 +243,33 @@ const StatusColumn = ({
     </Stack>
 
     {/* Danh sách thẻ */}
-    <Stack spacing={2} direction='column'>
+    <Stack mb={2} spacing={2} direction='column'>
       {orders.length === 0 ? (
         <Typography sx={{ color: C.textMuted, fontSize: 14, textAlign: "center", py: 3 }}>
           Không có đơn hàng
         </Typography>
       ) : (
-        orders.map((order) => (
+        orders.slice(0,3).map((order) => (
           <OrderCard key={order.id} order={order} column={column} onHandleOpen={onHandleOpen} />
         ))
       )}
     </Stack>
+    <Button
+      fullWidth
+      variant="outlined"
+      endIcon={<ArrowForward/>}
+      sx={{
+        textTransform: 'none',
+        fontWeight: 600,
+        borderRadius: 2,
+        py: 1,
+        color: C.text,
+        borderColor: C.border,
+        '&:hover': { borderColor: C.textMuted, bgcolor: 'rgba(255,255,255,0.04)' },
+      }}
+    >
+      Xem tất cả
+    </Button>
   </Box>
 );
 
