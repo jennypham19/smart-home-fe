@@ -67,8 +67,8 @@ export const createOrder = async(payload: OrderPayload) => {
 }
 
 // Lấy danh sách 
-export const getOrders = async<T>(getParams: GetParams) : Promise<HttpResponse<PaginatedResponse<T>>>=> {
-  const url = `${prefix}/list-orders-with-products`;
+export const getOrders = async(id: string,getParams: GetParams) : Promise<HttpResponse<PaginatedResponse<IOrder>>>=> {
+  const url = `${prefix}/list-orders-with-products/${id}`;
   const params: Record<string, any> = {
     page: getParams.page,
     limit: getParams.limit,
@@ -79,7 +79,7 @@ export const getOrders = async<T>(getParams: GetParams) : Promise<HttpResponse<P
   const response = await HttpClient.get<{
     success: boolean,
     message: string,
-    data: PaginatedResponse<T>
+    data: PaginatedResponse<IOrder>
   }>(url, { params });
   
   if(response.data && response.success && response.data){
@@ -397,7 +397,7 @@ export const deleteOrderWithStatusPendingManagerApproval = (id: string) => {
 }
 
 // Duyệt đơn giao nhận bởi quản lý
-export const approvedExchangeOrderByManager = (id: string, payload: {status: string, approvedBy: string }) => {
+export const approvedExchangeOrderByManager = (id: string, payload: {status: string, approvedBy: string, approvedDate: Dayjs }) => {
   return HttpClient.patch<HttpResponse>(`${prefix}/exchange-order-approved-by-manager/${id}`, payload as any)
 }
 

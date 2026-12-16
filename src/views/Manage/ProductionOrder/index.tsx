@@ -1,4 +1,4 @@
-import { ReactNode, useState } from 'react';
+import { ReactNode, useMemo, useState } from 'react';
 
 import {
   Avatar,
@@ -33,6 +33,7 @@ import {
   Search,
   ShoppingBasketOutlined,
   TaskAltOutlined,
+  VisibilityOffOutlined,
   VisibilityOutlined,
 } from '@mui/icons-material';
 
@@ -58,6 +59,10 @@ import { C } from '@/constants/colors';
 import useAuth from '@/hooks/useAuth';
 import dayjs from 'dayjs';
 import CancelProductionOrder from './components/CancelProductionOrder';
+import Page from '@/components/Page';
+import CompletedOrder from '../ProductionEmployee/components/CompletedOrder';
+import { useDataList } from '@/hooks/useDataList';
+import { useGetData } from '@/hooks/useGetData';
 
 /* ------------------------------------------------------------------ */
 /* Dữ liệu mẫu                                                         */
@@ -251,7 +256,7 @@ const ProductionOrder = () => {
     handleSearch,
     setListData,
     setLoading
-  } = useFetchData<IOrder>((params) => getOrders(params), 5);
+  } = useGetData<IOrder>((params) => getOrders(params.id, params), 5, profile?.id ?? '');
   
   // Realtime: BE broadcast { event, data } qua ws://<host>/ws (không cần token)
   useWebSocket({
@@ -260,7 +265,7 @@ const ProductionOrder = () => {
     onMessage: (msg) => {
       // BE gửi event 'orders:updated' kèm snapshot { data, statusCounts } ở msg.data
       if (msg?.event === "orders:updated" && msg.data) {
-        fetchData(page, rowsPerPage)
+        profile && fetchData(profile?.id, page, rowsPerPage)
         // setListData(msg.data.data as IOrder[])
       }
       // event 'connected' và các event khác: bỏ qua
@@ -316,7 +321,7 @@ const ProductionOrder = () => {
           severity: 'success'
         })
         handleCloseTypeProductionOrder('delete')
-        fetchData(page, rowsPerPage)
+        profile && fetchData(profile.id, page, rowsPerPage)
       } catch (error: any) {
         notify({
           message: error.message,
@@ -397,327 +402,343 @@ const ProductionOrder = () => {
     }
   }
   const completedOrder = listData.filter(order => order.status === OrderStatus.PRODUCTION_COMPLETED)
+  
+  const liveOrder = useMemo(() => {
+    if(!order) return null;
+    return(
+      listData.find((o) => o.id === order.id) || order
+    )
+  }, [listData, order])
+
   return (
-    <Box sx={{ bgcolor: C.bg, minHeight: '100%', p: { xs: 2, sm: 3, md: 4 } }}>
-      {/* Toolbar trên cùng */}
-      {loading && <Backdrop open={loading} />}
-      <Stack
-        direction={{ xs: 'column', md: 'row' }}
-        alignItems={{ xs: 'stretch', md: 'center' }}
-        justifyContent="space-between"
-        spacing={2}
-        sx={{ mb: 3 }}
-      >
-        <Stack direction='column' mb={{ xs: 2, md: 0 }}>
-          <Typography sx={{ color: C.text, fontSize: { xs: 18, md: 20 }, fontWeight: 700, mb: 2 }}>
-             Đơn sản xuất
-          </Typography>
-          <Stack direction='row'>
-            <Typography variant="subtitle2" sx={{ color: C.textMuted }}>{total} đơn hàng •</Typography> 
-            <Typography variant="subtitle2" sx={{ color: C.textMuted }}>{completedOrder.length} đã sản xuất</Typography> 
-          </Stack>
-        </Stack>
-        <Button
-          variant="contained"
-          startIcon={<Add />}
-          sx={{
-            textTransform: 'none',
-            fontWeight: 600,
-            borderRadius: 2,
-            px: 2.5,
-            py: 1,
-            whiteSpace: 'nowrap',
-            bgcolor: C.cyan,
-            color: '#fff',
-            '&:hover': { bgcolor: '#1FA3E0' },
-          }}
-          onClick={handleCreateNewProductionOrder}
-        >
-          Tạo đơn hàng mới
-        </Button>
-      </Stack>
-
-      {/* Đơn hàng đã sản xuất */}
-      <SectionHeader title='Đơn hàng đã sản xuất' onClick={() => {}}/>
-      <Grid container spacing={{ xs: 2, md: 3 }} sx={{ mb: 4 }}>
-        {completedOrder.slice(0,3).map((order) => (
-          <Grid key={order.code} size={{ xs: 12, sm: 6, md: 4 }}>
-            <ProductionCard order={order} onHandleButton={handleButton}/>
-          </Grid>
-        ))}
-      </Grid>
-
-      {/* Danh sách đơn hàng sản xuất */}
-      <SectionHeader title='Danh sách đơn hàng sản xuất' onClick={() => {}}/>
-      <Box
-        sx={{
-          bgcolor: C.surface,
-          border: `1px solid ${C.border}`,
-          borderRadius: 3,
-          p: { xs: 2, md: 3 },
-        }}
-      >
-        {/* Toolbar bảng */}
+    <Page title='Đơn sản xuất'>
+      <Box sx={{ bgcolor: C.bg, minHeight: '100%', p: { xs: 2, sm: 3, md: 4 } }}>
+        {/* Toolbar trên cùng */}
+        {loading && <Backdrop open={loading} />}
         <Stack
           direction={{ xs: 'column', md: 'row' }}
           alignItems={{ xs: 'stretch', md: 'center' }}
           justifyContent="space-between"
           spacing={2}
-          sx={{ mb: 2 }}
+          sx={{ mb: 3 }}
         >
-          {/* <Stack direction="row" spacing={1.5} sx={{ overflowX: 'auto', pb: { xs: 1, md: 0 } }}>
-            <FilterChip
-              icon={<FilterList sx={{ fontSize: 18 }} />}
-              label="Bộ lọc"
-              active={activeTableFilter === 'filter'}
-              onClick={() => setActiveTableFilter('filter')}
-            />
-            <FilterChip
-              icon={<HighlightOff sx={{ fontSize: 18 }} />}
-              label="Đơn chưa duyệt"
-              active={activeTableFilter === 'pending'}
-              onClick={() => setActiveTableFilter('pending')}
-            />
-            <FilterChip
-              icon={<TaskAltOutlined sx={{ fontSize: 18 }} />}
-              label="Đơn đã duyệt"
-              active={activeTableFilter === 'approved'}
-              onClick={() => setActiveTableFilter('approved')}
-            />
-          </Stack> */}
-
-          <Box
+          <Stack direction='column' mb={{ xs: 2, md: 0 }}>
+            <Typography sx={{ color: C.text, fontSize: { xs: 18, md: 20 }, fontWeight: 700, mb: 2 }}>
+              Đơn sản xuất
+            </Typography>
+            <Stack direction='row'>
+              <Typography variant="subtitle2" sx={{ color: C.textMuted }}>{total} đơn hàng •</Typography> 
+              <Typography variant="subtitle2" sx={{ color: C.textMuted }}>{completedOrder.length} đã sản xuất</Typography> 
+            </Stack>
+          </Stack>
+          <Button
+            variant="contained"
+            startIcon={<Add />}
             sx={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 1,
-              border: `1px solid ${C.border}`,
+              textTransform: 'none',
+              fontWeight: 600,
               borderRadius: 2,
-              px: 1.5,
-              py: 0.75,
-              width: { xs: '100%', md: 280 },
+              px: 2.5,
+              py: 1,
+              whiteSpace: 'nowrap',
+              bgcolor: C.cyan,
+              color: '#fff',
+              '&:hover': { bgcolor: '#1FA3E0' },
             }}
+            onClick={handleCreateNewProductionOrder}
           >
-            <Search sx={{ color: C.textMuted, fontSize: 20 }} />
-            <InputBase
-              placeholder="Tìm kiếm nội dung..."
-              sx={{
-                color: C.text,
-                fontSize: 14,
-                flex: 1,
-                '& input::placeholder': { color: C.textMuted, opacity: 1 },
-              }}
-            />
-          </Box>
+            Tạo đơn hàng mới
+          </Button>
         </Stack>
 
-        {/* Bảng (cuộn ngang trên màn nhỏ) */}
-        <Box sx={{ overflowX: 'auto' }}>
-          <Table sx={{ minWidth: 820 }}>
-            <TableHead>
-              <TableRow>
-                {['Chọn', 'Mã đơn', 'Tên đơn hàng', 'Số lượng SP', 'Độ hoàn thiện', 'Trạng thái', 'Thao tác'].map(
-                  (h) => (
-                    <TableCell
-                      key={h}
-                      align={h === 'Thao tác' ? 'center' : 'left'}
-                      sx={{
-                        color: C.textMuted,
-                        fontWeight: 700,
-                        borderColor: C.border,
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      {h}
-                    </TableCell>
-                  ),
-                )}
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {listData.map((row) => (
-                <TableRow key={row.code} hover sx={{ '&:hover': { bgcolor: 'rgba(255,255,255,0.03)' } }}>
-                  <TableCell sx={{ borderColor: C.border }}>
-                    <Checkbox
-                      sx={{
-                        color: C.textMuted,
-                        '&.Mui-checked': { color: C.cyan },
-                      }}
-                    />
-                  </TableCell>
-                  <TableCell sx={{ color: C.text, borderColor: C.border, whiteSpace: 'nowrap' }}>
-                    {row.code}
-                  </TableCell>
-                  <TableCell sx={{ color: C.text, borderColor: C.border, whiteSpace: 'nowrap' }}>
-                    {row.name}
-                  </TableCell>
-                  <TableCell sx={{ color: C.text, borderColor: C.border }}>{row.productQuantity}</TableCell>
-                  <TableCell sx={{ color: C.text, borderColor: C.border }}>{row.process}%</TableCell>
-                  <TableCell sx={{ borderColor: C.border, display: 'flex', flexDirection: 'row', gap: 1 }}>
-                    <Chip
-                      label={`${getOrderStatusLabel(row.status)}`}
-                      color={getOrderStatusColor(row.status).color}
-                      size="small"
-                      sx={{
-                        fontWeight: 600,
-                        borderRadius: 999,
-                      }}
-                    />
-                    {row.status === OrderStatus.MANAGER_APPROVED && row.cancelledReason && (
-                    <Chip
-                      label="Chờ duyệt hủy đơn do khách yêu cầu"
-                      color="warning"
-                      size="small"
-                      sx={{
-                        fontWeight: 600,
-                        borderRadius: 999,
-                      }}
-                    />                     
-                    )}
-                  </TableCell>
-                  <TableCell align="center" sx={{ borderColor: C.border }}>
-                    <Stack direction="row" spacing={1} justifyContent="center">
-                      <TableActionButton toolTip='Xem chi tiết' onHandleOpenButton={() => handleOpenTypeProductionOrder('view', row)} icon={<VisibilityOutlined fontSize="small" />} />
-                      {(row.status === OrderStatus.PENDING_PRODUCTION || row.status === OrderStatus.PENDING_MANAGER_APPROVAL) && (
-                        <TableActionButton toolTip='Chỉnh sửa' onHandleOpenButton={() => handleOpenTypeProductionOrder('edit', row)} icon={<EditOutlined fontSize="small" />} />
-                      )}
-                      {row.status === OrderStatus.PENDING_MANAGER_APPROVAL && (
-                        <TableActionButton toolTip='Xóa' onHandleOpenButton={() => handleOpenTypeProductionOrder('delete', row)} icon={<DeleteOutline fontSize="small" />} />
-                      )}
-                      {(row.status === OrderStatus.PRODUCTION_COMPLETED && !row.isOrderShippingCreated) && (
-                        <TableActionButton toolTip='Nhập thông tin' onHandleOpenButton={() => handleOpenTypeProductionOrder('nhap-thong-tin', row)} icon={<NearMeOutlined fontSize='small'/>} />
-                      )}
-                      {(row.status === OrderStatus.MANAGER_REJECTED || row.status === OrderStatus.CANCELLED) && (
-                        <TableActionButton toolTip='Lưu trữ' onHandleOpenButton={() => handleOpenTypeProductionOrder('luu-tru', row)} icon={<ArchiveOutlined fontSize='small'/>}/>
-                      )}
-                      {(row.status === OrderStatus.PENDING_MANAGER_APPROVAL) && (
-                        <TableActionButton toolTip='Hủy đơn' onHandleOpenButton={() => handleOpenCancelOrder(OrderStatus.PENDING_MANAGER_APPROVAL, row)} icon={<CancelOutlined fontSize='small' color='error'/>}/>
-                      )}
-                      {(row.status === OrderStatus.MANAGER_APPROVED && !row.cancelledReason) && (
-                        <TableActionButton toolTip='Hủy đơn' onHandleOpenButton={() => handleOpenCancelOrder(OrderStatus.MANAGER_APPROVED, row)} icon={<CancelOutlined fontSize='small' color='error'/>}/>
-                      )}
-                    </Stack>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </Box>
+        {/* Đơn hàng đã sản xuất */}
+        <SectionHeader title='Đơn hàng đã sản xuất' onClick={() => {}}/>
+        <Grid container spacing={{ xs: 2, md: 3 }} sx={{ mb: 4 }}>
+          {completedOrder.slice(0,3).map((order) => (
+            <Grid key={order.code} size={{ xs: 12, sm: 6, md: 4 }}>
+              <ProductionCard order={order} onHandleButton={handleButton}/>
+            </Grid>
+          ))}
+        </Grid>
 
-        {/* Footer phân trang */}
-        <Stack
-          direction={{ xs: 'column', sm: 'row' }}
-          alignItems="center"
-          justifyContent="space-between"
-          spacing={2}
-          sx={{ pt: 3 }}
-        >
-          <Typography sx={{ color: C.textMuted, fontSize: 14 }}>
-                  {total === 0
-                    ? 'Hiển thị 0 của 0 đơn hàng'
-                    : `Hiển thị ${(page - 1) * rowsPerPage + 1} - ${Math.min(page * rowsPerPage, total)} của ${total} đơn hàng`
-                  }
-          </Typography>
-          <CustomPagination
-            page={page}
-            count={total}
-            rowsPerPage={rowsPerPage}
-            onPageChange={handlePageChange}
-          />
-        </Stack>
-      </Box>
-      {typeProductionOrder.open && typeProductionOrder.type === 'add' && (
-        <AddProductionOrder
-          open={typeProductionOrder.open}
-          onClose={() => {
-            handleCloseTypeProductionOrder('add')
-            fetchData(page, rowsPerPage)
+        {/* Danh sách đơn hàng sản xuất */}
+        <SectionHeader title='Danh sách đơn hàng sản xuất' onClick={() => {}}/>
+        <Box
+          sx={{
+            bgcolor: C.surface,
+            border: `1px solid ${C.border}`,
+            borderRadius: 3,
+            p: { xs: 2, md: 3 },
           }}
-          orderCode={orderCode.order_code}
-        />
-      )}
-      {typeProductionOrder.open && typeProductionOrder.type === 'view' && order && (
-        <ViewProductionOrder
-          open={typeProductionOrder.open}
-          onClose={() => handleCloseTypeProductionOrder('view')}
-          order={order}
-        />
-      )}
-      {typeProductionOrder.open && typeProductionOrder.type === 'edit' && order && (
-        <EditProductionOrder
-          open={typeProductionOrder.open}
-          onClose={() => handleCloseTypeProductionOrder('edit')}
-          order={order}
-        />
-      )}
-      {typeProductionOrder.open && typeProductionOrder.type === 'nhap-thong-tin' && order && (
-        <InformationProductionOrder
-          open={typeProductionOrder.open}
-          onClose={() => handleCloseTypeProductionOrder('nhap-thong-tin')}
-          order={order}
-        />
-      )}
-      {typeProductionOrder.open && typeProductionOrder.type === 'delete' && order && (
-        <DialogConfirm
-          open={typeProductionOrder.open}
-          onAgree={handleDeleteOrder}
-          onClose={() => handleCloseTypeProductionOrder('delete')}
-          title={`Bạn chắc chắn muốn xóa đơn hàng ${order.code}?`}
-        />
-      )}
-      {typeProductionOrder.open && typeProductionOrder.type === 'luu-tru' && order && (
-        <DialogArchivedOrder
-          open={typeProductionOrder.open}
-          onClose={() => handleCloseTypeProductionOrder('luu-tru')}
-          onArchived={handleArchivedOrder}
         >
-          <Typography sx={{ color: C.textMuted, fontSize: 14 }}>
-            Đơn sẽ chuyển sang mục Đơn lưu trữ và ẩn khỏi danh sách Đơn hàng sản xuất. Bạn có thể xem chi tiết.
-          </Typography>
-              <Box bgcolor={C.bg} border={`1px solid ${C.border}`} p={2} borderRadius={2}>
-                <Grid container spacing={2}>
-                  <Grid size={{ xs: 12, md: 6 }}>
-                    <Typography sx={{ color: C.textMuted, fontSize: 15}}>Mã đơn</Typography>
-                    <Typography sx={{ color: C.text, fontSize: 16}}>{order.code}</Typography>
+          {/* Toolbar bảng */}
+          <Stack
+            direction={{ xs: 'column', md: 'row' }}
+            alignItems={{ xs: 'stretch', md: 'center' }}
+            justifyContent="space-between"
+            spacing={2}
+            sx={{ mb: 2 }}
+          >
+            {/* <Stack direction="row" spacing={1.5} sx={{ overflowX: 'auto', pb: { xs: 1, md: 0 } }}>
+              <FilterChip
+                icon={<FilterList sx={{ fontSize: 18 }} />}
+                label="Bộ lọc"
+                active={activeTableFilter === 'filter'}
+                onClick={() => setActiveTableFilter('filter')}
+              />
+              <FilterChip
+                icon={<HighlightOff sx={{ fontSize: 18 }} />}
+                label="Đơn chưa duyệt"
+                active={activeTableFilter === 'pending'}
+                onClick={() => setActiveTableFilter('pending')}
+              />
+              <FilterChip
+                icon={<TaskAltOutlined sx={{ fontSize: 18 }} />}
+                label="Đơn đã duyệt"
+                active={activeTableFilter === 'approved'}
+                onClick={() => setActiveTableFilter('approved')}
+              />
+            </Stack> */}
+
+            <Box
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 1,
+                border: `1px solid ${C.border}`,
+                borderRadius: 2,
+                px: 1.5,
+                py: 0.75,
+                width: { xs: '100%', md: 280 },
+              }}
+            >
+              <Search sx={{ color: C.textMuted, fontSize: 20 }} />
+              <InputBase
+                placeholder="Tìm kiếm nội dung..."
+                sx={{
+                  color: C.text,
+                  fontSize: 14,
+                  flex: 1,
+                  '& input::placeholder': { color: C.textMuted, opacity: 1 },
+                }}
+              />
+            </Box>
+          </Stack>
+
+          {/* Bảng (cuộn ngang trên màn nhỏ) */}
+          <Box sx={{ overflowX: 'auto' }}>
+            <Table sx={{ minWidth: 820 }}>
+              <TableHead>
+                <TableRow>
+                  {['Chọn', 'Mã đơn', 'Tên đơn hàng', 'Số lượng SP', 'Độ hoàn thiện', 'Trạng thái', 'Thao tác'].map(
+                    (h) => (
+                      <TableCell
+                        key={h}
+                        align={h === 'Thao tác' ? 'center' : 'left'}
+                        sx={{
+                          color: C.textMuted,
+                          fontWeight: 700,
+                          borderColor: C.border,
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {h}
+                      </TableCell>
+                    ),
+                  )}
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {listData.map((row) => (
+                  <TableRow key={row.id} hover sx={{ '&:hover': { bgcolor: 'rgba(255,255,255,0.03)' } }}>
+                    <TableCell sx={{ borderColor: C.border }}>
+                      <Checkbox
+                        sx={{
+                          color: C.textMuted,
+                          '&.Mui-checked': { color: C.cyan },
+                        }}
+                      />
+                    </TableCell>
+                    <TableCell sx={{ color: C.text, borderColor: C.border, whiteSpace: 'nowrap' }}>
+                      {row.code}
+                    </TableCell>
+                    <TableCell sx={{ color: C.text, borderColor: C.border, whiteSpace: 'nowrap' }}>
+                      {row.name}
+                    </TableCell>
+                    <TableCell sx={{ color: C.text, borderColor: C.border }}>{row.productQuantity}</TableCell>
+                    <TableCell sx={{ color: C.text, borderColor: C.border }}>{row.process}%</TableCell>
+                    <TableCell sx={{ borderColor: C.border, display: 'flex', flexDirection: 'row', gap: 1 }}>
+                      <Chip
+                        label={`${getOrderStatusLabel(row.status)}`}
+                        color={getOrderStatusColor(row.status).color}
+                        size="small"
+                        sx={{
+                          fontWeight: 600,
+                          borderRadius: 999,
+                        }}
+                      />
+                      {row.status === OrderStatus.MANAGER_APPROVED && row.cancelledReason && (
+                      <Chip
+                        label="Chờ duyệt hủy đơn do khách yêu cầu"
+                        color="warning"
+                        size="small"
+                        sx={{
+                          fontWeight: 600,
+                          borderRadius: 999,
+                        }}
+                      />                     
+                      )}
+                    </TableCell>
+                    <TableCell align="center" sx={{ borderColor: C.border }}>
+                      <Stack direction="row" spacing={1} justifyContent="center">
+                        <TableActionButton toolTip='Xem chi tiết' onHandleOpenButton={() => handleOpenTypeProductionOrder('view', row)} icon={<VisibilityOutlined fontSize="small" />} />
+                        {(row.status === OrderStatus.PENDING_PRODUCTION || row.status === OrderStatus.PENDING_MANAGER_APPROVAL) && (
+                          <TableActionButton toolTip='Chỉnh sửa' onHandleOpenButton={() => handleOpenTypeProductionOrder('edit', row)} icon={<EditOutlined fontSize="small" />} />
+                        )}
+                        {row.status === OrderStatus.PENDING_MANAGER_APPROVAL && (
+                          <TableActionButton toolTip='Xóa' onHandleOpenButton={() => handleOpenTypeProductionOrder('delete', row)} icon={<DeleteOutline fontSize="small" />} />
+                        )}
+                        {(row.status === OrderStatus.PRODUCTION_COMPLETED && !row.isOrderShippingCreated) && (
+                          <TableActionButton toolTip='Nhập thông tin' onHandleOpenButton={() => handleOpenTypeProductionOrder('nhap-thong-tin', row)} icon={<NearMeOutlined fontSize='small'/>} />
+                        )}
+                        {(row.status === OrderStatus.MANAGER_REJECTED || row.status === OrderStatus.CANCELLED) && (
+                          <TableActionButton toolTip='Lưu trữ' onHandleOpenButton={() => handleOpenTypeProductionOrder('luu-tru', row)} icon={<ArchiveOutlined fontSize='small'/>}/>
+                        )}
+                        {(row.status === OrderStatus.PENDING_MANAGER_APPROVAL) && (
+                          <TableActionButton toolTip='Hủy đơn' onHandleOpenButton={() => handleOpenCancelOrder(OrderStatus.PENDING_MANAGER_APPROVAL, row)} icon={<CancelOutlined fontSize='small' color='error'/>}/>
+                        )}
+                        {(row.status === OrderStatus.MANAGER_APPROVED && !row.cancelledReason) && (
+                          <TableActionButton toolTip='Hủy đơn' onHandleOpenButton={() => handleOpenCancelOrder(OrderStatus.MANAGER_APPROVED, row)} icon={<CancelOutlined fontSize='small' color='error'/>}/>
+                        )}
+                        {row.status !== OrderStatus.CANCELLED && (
+                          <TableActionButton
+                            toolTip='Ẩn đơn hàng'
+                            onHandleOpenButton={() => {}}
+                            icon={<VisibilityOffOutlined fontSize='small'/>}
+                          />
+                        )}
+                      </Stack>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </Box>
+
+          {/* Footer phân trang */}
+          <Stack
+            direction={{ xs: 'column', sm: 'row' }}
+            alignItems="center"
+            justifyContent="space-between"
+            spacing={2}
+            sx={{ pt: 3 }}
+          >
+            <Typography sx={{ color: C.textMuted, fontSize: 14 }}>
+                    {total === 0
+                      ? 'Hiển thị 0 của 0 đơn hàng'
+                      : `Hiển thị ${(page - 1) * rowsPerPage + 1} - ${Math.min(page * rowsPerPage, total)} của ${total} đơn hàng`
+                    }
+            </Typography>
+            <CustomPagination
+              page={page}
+              count={total}
+              rowsPerPage={rowsPerPage}
+              onPageChange={handlePageChange}
+            />
+          </Stack>
+        </Box>
+        {typeProductionOrder.open && typeProductionOrder.type === 'add' && (
+          <AddProductionOrder
+            open={typeProductionOrder.open}
+            onClose={() => {
+              handleCloseTypeProductionOrder('add')
+            }}
+            orderCode={orderCode.order_code}
+          />
+        )}
+        {typeProductionOrder.open && typeProductionOrder.type === 'view' && liveOrder && (
+          <CompletedOrder
+            open={typeProductionOrder.open}
+            onClose={() => handleCloseTypeProductionOrder('view')}
+            order={liveOrder}
+          />
+        )}
+        {typeProductionOrder.open && typeProductionOrder.type === 'edit' && order && (
+          <EditProductionOrder
+            open={typeProductionOrder.open}
+            onClose={() => handleCloseTypeProductionOrder('edit')}
+            order={order}
+          />
+        )}
+        {typeProductionOrder.open && typeProductionOrder.type === 'nhap-thong-tin' && order && (
+          <InformationProductionOrder
+            open={typeProductionOrder.open}
+            onClose={() => handleCloseTypeProductionOrder('nhap-thong-tin')}
+            order={order}
+          />
+        )}
+        {typeProductionOrder.open && typeProductionOrder.type === 'delete' && order && (
+          <DialogConfirm
+            open={typeProductionOrder.open}
+            onAgree={handleDeleteOrder}
+            onClose={() => handleCloseTypeProductionOrder('delete')}
+            title={`Bạn chắc chắn muốn xóa đơn hàng ${order.code}?`}
+          />
+        )}
+        {typeProductionOrder.open && typeProductionOrder.type === 'luu-tru' && order && (
+          <DialogArchivedOrder
+            open={typeProductionOrder.open}
+            onClose={() => handleCloseTypeProductionOrder('luu-tru')}
+            onArchived={handleArchivedOrder}
+          >
+            <Typography sx={{ color: C.textMuted, fontSize: 14 }}>
+              Đơn sẽ chuyển sang mục Đơn lưu trữ và ẩn khỏi danh sách Đơn hàng sản xuất. Bạn có thể xem chi tiết.
+            </Typography>
+                <Box bgcolor={C.bg} border={`1px solid ${C.border}`} p={2} borderRadius={2}>
+                  <Grid container spacing={2}>
+                    <Grid size={{ xs: 12, md: 6 }}>
+                      <Typography sx={{ color: C.textMuted, fontSize: 15}}>Mã đơn</Typography>
+                      <Typography sx={{ color: C.text, fontSize: 16}}>{order.code}</Typography>
+                    </Grid>
+                    <Grid size={{ xs: 12, md: 6 }}>
+                      <Typography sx={{ color: C.textMuted, fontSize: 15}}>Tên đơn hàng</Typography>
+                      <Typography sx={{ color: C.text, fontSize: 16}}>{order.name}</Typography>
+                    </Grid>
+                    <Grid size={{ xs: 12, md: 6 }}>
+                      <Typography sx={{ color: C.textMuted, fontSize: 15}}>Số lượng sản phẩm</Typography>
+                      <Typography sx={{ color: C.text, fontSize: 16}}>{order.productQuantity}</Typography>
+                    </Grid>
+                    <Grid size={{ xs: 12, md: 6 }}>
+                      <Typography sx={{ color: C.textMuted, fontSize: 15}}>Trạng thái</Typography>
+                      <Chip
+                        label={getOrderStatusLabel(order.status)}
+                        color={getOrderStatusColor(order.status).color}
+                      />
+                    </Grid>
                   </Grid>
-                  <Grid size={{ xs: 12, md: 6 }}>
-                    <Typography sx={{ color: C.textMuted, fontSize: 15}}>Tên đơn hàng</Typography>
-                    <Typography sx={{ color: C.text, fontSize: 16}}>{order.name}</Typography>
-                  </Grid>
-                  <Grid size={{ xs: 12, md: 6 }}>
-                    <Typography sx={{ color: C.textMuted, fontSize: 15}}>Số lượng sản phẩm</Typography>
-                    <Typography sx={{ color: C.text, fontSize: 16}}>{order.productQuantity}</Typography>
-                  </Grid>
-                  <Grid size={{ xs: 12, md: 6 }}>
-                    <Typography sx={{ color: C.textMuted, fontSize: 15}}>Trạng thái</Typography>
-                    <Chip
-                      label={getOrderStatusLabel(order.status)}
-                      color={getOrderStatusColor(order.status).color}
-                    />
-                  </Grid>
-                </Grid>
-              </Box>
-        </DialogArchivedOrder>
-      )}
-      {cancelOrderType.open && cancelOrderType.status === OrderStatus.PENDING_MANAGER_APPROVAL && order && (
-        <CancelProductionOrder
-          open={cancelOrderType.open}
-          onClose={() => handleCloseCancelOrder(OrderStatus.PENDING_MANAGER_APPROVAL)}
-          order={order}
-          type={OrderStatus.PENDING_MANAGER_APPROVAL}
-          onCancel={handleCancel}
-        />
-      )}
-      {cancelOrderType.open && cancelOrderType.status === OrderStatus.MANAGER_APPROVED && order && (
-        <CancelProductionOrder
-          open={cancelOrderType.open}
-          onClose={() => handleCloseCancelOrder(OrderStatus.MANAGER_APPROVED)}
-          order={order}
-          type={OrderStatus.MANAGER_APPROVED}
-          onCancel={handleCancel}
-        />
-      )}
-    </Box>
+                </Box>
+          </DialogArchivedOrder>
+        )}
+        {cancelOrderType.open && cancelOrderType.status === OrderStatus.PENDING_MANAGER_APPROVAL && order && (
+          <CancelProductionOrder
+            open={cancelOrderType.open}
+            onClose={() => handleCloseCancelOrder(OrderStatus.PENDING_MANAGER_APPROVAL)}
+            order={order}
+            type={OrderStatus.PENDING_MANAGER_APPROVAL}
+            onCancel={handleCancel}
+          />
+        )}
+        {cancelOrderType.open && cancelOrderType.status === OrderStatus.MANAGER_APPROVED && order && (
+          <CancelProductionOrder
+            open={cancelOrderType.open}
+            onClose={() => handleCloseCancelOrder(OrderStatus.MANAGER_APPROVED)}
+            order={order}
+            type={OrderStatus.MANAGER_APPROVED}
+            onCancel={handleCancel}
+          />
+        )}
+      </Box>
+    </Page>
   );
 };
 
