@@ -22,19 +22,27 @@ export const useGetData = <T>(
     const [error, setError] = useState<string | null>(null);
     const [searchTerm, setSearchTerm] = useState('');
 
+    // Lưu request mới nhất
     const latestFetchRef = useRef<number>(0);
 
+    // Tránh việc fn thay đổi reference làm hook fetch liên tục
+    const fnRef = useRef(fn);
+    fnRef.current = fn
+
+    // Hàm gọi API
     const fetchData = useCallback(async(id: string, page: number, limit: number, searchTerm?: string) => {
-        setLoading(true);
         const fetchId = ++latestFetchRef.current;
-        latestFetchRef.current = fetchId;
+        setLoading(true);
+        setError(null)
         try {
-            const res = await fn({ id: id, page: page, limit: limit, searchTerm: searchTerm });
-            // Chặn kết quả cũ ghi đè khi debounce bị overlap
+            const res = await fnRef.current({ id: id, page: page, limit: limit, searchTerm: searchTerm });
+            // Chặn kết quả cũ ghi đè khi debounce bị overlap, chỉ nhận kết quả của request mới nhất
             if (latestFetchRef.current !== fetchId) return;
+
             const data = res.data?.data as any as T[];
-            setListData(data);
             const total = res.data?.total as any as number;
+
+            setListData(data);
             setTotal(total)
         } catch (error: any) {
             if (latestFetchRef.current !== fetchId) return;
@@ -46,7 +54,10 @@ export const useGetData = <T>(
                 setLoading(false);
             }
         }
-    }, [fn]);
+        // Dùng fnRef.current (luôn là bản mới nhất) nên không cần fn trong deps.
+        // Để [] giúp fetchData ổn định, tránh tái tạo gây fetch lặp vô hạn.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     const debounceGet = useMemo(
         () => debounce((id: string, page: number, limit: number, searchTerm?: string) => {
@@ -55,26 +66,43 @@ export const useGetData = <T>(
         [fetchData]
     )
 
-    // Lần đầu hoặc khi page/status/curator thay đổi -> fetch ngay
+    // Lần đầu hoặc khi page/status/curator thay đổi -> fetch ngay, fetch khi id, page, limit hoặc searchTerm thay đổi
     useEffect(() => {
         debounceGet.cancel();
 
-        if (searchTerm) {
-            debounceGet(id, page, rowsPerPage, searchTerm);
+        // Guard: chưa có id (vd profile chưa load xong) thì không gọi API
+        if (!id) return;
+
+        if (searchTerm.trim()) {
+            debounceGet(id, page, rowsPerPage, searchTerm.trim());
         } else {
             fetchData(id, page, rowsPerPage);
         }
 
-        return () => debounceGet.cancel();
-    }, [page, rowsPerPage, searchTerm]);
+        return () => {
+            debounceGet.cancel();
 
-    const handlePageChange = (newPage: number) => {
-        setPage(newPage)
-    }
+            // Vô hiệu hóa request cũ khi dependencies thay đổi
+            latestFetchRef.current++;
+        };
+    }, [id, page, rowsPerPage, searchTerm, fetchData, debounceGet]);
 
-    const handleSearch = (value: string) => {
+    // Chuyển trang
+    const handlePageChange = useCallback((newPage: number) => {
+        setPage(newPage);
+    }, []);
+
+    // Tìm kiếm và reset trang
+    const handleSearch = useCallback((value: string) => {
         setSearchTerm(value);
-    }
+        setPage(1);
+    }, []);
+
+    // Reset dữ liệu phân trang
+    const resetPagination = useCallback(() => {
+        setPage(1);
+        setSearchTerm("");
+    }, []);
 
     return {
         listData,
@@ -87,6 +115,9 @@ export const useGetData = <T>(
         page,
         rowsPerPage,
         fetchData,
-        setPage
+        setPage,
+        setLoading,
+        setListData,
+        resetPagination
     }
 }

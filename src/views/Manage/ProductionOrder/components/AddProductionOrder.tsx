@@ -351,6 +351,7 @@ const AddProductionOrder = (props: AddProductionOrderProps) => {
                     <InputText
                         label=""
                         name="note"
+                        value={formData.note}
                         type="text"
                         onChange={handleInputChange}
                         multiline

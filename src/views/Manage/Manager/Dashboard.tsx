@@ -360,9 +360,10 @@ const DashboardManager= () => {
             const status = 'manager_approved'
             const userId = profile && profile.id
             if(!userId) return;
-            const payload: { status: string, approvedBy: string} = {
+            const payload: { status: string, approvedBy: string, approvedDate: Dayjs} = {
                 status: status,
-                approvedBy: userId
+                approvedBy: userId,
+                approvedDate: dayjs()
             }
             const res = await approvedExchangeOrderByManager(orderId, payload)
             notify({

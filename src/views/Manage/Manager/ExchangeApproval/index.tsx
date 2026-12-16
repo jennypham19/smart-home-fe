@@ -14,6 +14,7 @@ import { useMemo, useState } from "react";
 import ViewExchangeOrder from "../../ExchangeOrder/components/ViewExchangeOrder";
 import useWebSocket from "@/hooks/useWebSocket";
 import StatusExchangeOrder from "../../ExchangeOrder/components/StatusExchangeOrder";
+import dayjs, { Dayjs } from "dayjs";
 
 const ExchangeApproval = () => {
     const { profile } = useAuth();
@@ -72,9 +73,10 @@ const ExchangeApproval = () => {
             const status = 'manager_approved'
             const userId = profile && profile.id
             if(!userId) return;
-            const payload: { status: string, approvedBy: string} = {
+            const payload: { status: string, approvedBy: string, approvedDate: Dayjs } = {
                 status: status,
-                approvedBy: userId
+                approvedBy: userId,
+                approvedDate: dayjs()
             }
             const res = await approvedExchangeOrderByManager(orderId, payload)
             notify({
