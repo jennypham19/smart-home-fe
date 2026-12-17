@@ -49,6 +49,7 @@ import { ExchangeOrderStatus } from '@/constants/status';
 import ViewExchangeOrder from './components/ViewExchangeOrder';
 import useWebSocket from '@/hooks/useWebSocket';
 import StatusExchangeOrder from './components/StatusExchangeOrder';
+import useAuth from '@/hooks/useAuth';
 
 /* ------------------------------------------------------------------ */
 /* Palette                                                             */
@@ -267,6 +268,7 @@ const DeliveryCard = ({ order }: { order: DeliveryOrder }) => (
 
 /* ================================================================== */
 const ExchangeOrder = () => {
+  const { profile } = useAuth();
   const [openExchangeOrder, setOpenExchangeOrder] = useState<{ open: boolean, type: string }>({ open: false, type: '' });
   const [exchangeOrder, setExchangeOrder] = useState<IExchangeOrder | null>(null);
   const {
@@ -285,7 +287,7 @@ const ExchangeOrder = () => {
     total,
     setListData: setListExchangeOrdersWithStatus,
     fetchData: fetchExchangeOrders
-  } = useDataList<IExchangeOrder>((params) => getListExchangeOrders(params), 5)
+  } = useDataList<IExchangeOrder>((params) => getListExchangeOrders(params.id, params), 5, profile?.id ?? '')
 
     // Realtime: BE broadcast { event, data } qua ws://<host>/ws (không cần token)
     useWebSocket({
@@ -294,7 +296,7 @@ const ExchangeOrder = () => {
         onMessage: (msg) => {
         // BE gửi event 'production_orders:updated' kèm snapshot { data, statusCounts } ở msg.data
         if (msg?.event === "exchange_orders_sale:updated" && msg.data) {
-            fetchExchangeOrders(page, rowsPerPage)
+            profile && fetchExchangeOrders(profile.id, page, rowsPerPage, searchTerm)
         }
         // event 'connected' và các event khác: bỏ qua
         },

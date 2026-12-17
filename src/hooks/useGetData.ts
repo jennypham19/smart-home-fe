@@ -8,12 +8,14 @@ interface FetchParams {
     page: number;
     limit: number;
     searchTerm?: string;
+    status?: string;
 }
 
 export const useGetData = <T>(
     fn: (params: FetchParams) => Promise<HttpResponse<PaginatedResponse<T>>>,
     rowsPerPage: number = 10,
-    id: string 
+    id: string,
+    status?: string 
 ) => {
     const [listData, setListData] = useState<T[]>([]);
     const [total, setTotal] = useState<number>(0);
@@ -30,12 +32,12 @@ export const useGetData = <T>(
     fnRef.current = fn
 
     // Hàm gọi API
-    const fetchData = useCallback(async(id: string, page: number, limit: number, searchTerm?: string) => {
+    const fetchData = useCallback(async(id: string, page: number, limit: number, status?: string, searchTerm?: string) => {
         const fetchId = ++latestFetchRef.current;
         setLoading(true);
         setError(null)
         try {
-            const res = await fnRef.current({ id: id, page: page, limit: limit, searchTerm: searchTerm });
+            const res = await fnRef.current({ id: id, page: page, limit: limit,  status: status, searchTerm: searchTerm });
             // Chặn kết quả cũ ghi đè khi debounce bị overlap, chỉ nhận kết quả của request mới nhất
             if (latestFetchRef.current !== fetchId) return;
 
@@ -60,8 +62,8 @@ export const useGetData = <T>(
     }, []);
 
     const debounceGet = useMemo(
-        () => debounce((id: string, page: number, limit: number, searchTerm?: string) => {
-            fetchData(id, page, limit, searchTerm);
+        () => debounce((id: string, page: number, limit: number, status?: string, searchTerm?: string) => {
+            fetchData(id, page, limit, status, searchTerm);
         }, 500),
         [fetchData]
     )
@@ -74,9 +76,11 @@ export const useGetData = <T>(
         if (!id) return;
 
         if (searchTerm.trim()) {
-            debounceGet(id, page, rowsPerPage, searchTerm.trim());
+            // Có tìm kiếm -> debounce, kèm theo status đang lọc
+            debounceGet(id, page, rowsPerPage, status, searchTerm.trim());
         } else {
-            fetchData(id, page, rowsPerPage);
+            // Không tìm kiếm -> fetch ngay, vẫn kèm status (lọc theo trạng thái)
+            fetchData(id, page, rowsPerPage, status);
         }
 
         return () => {
@@ -85,7 +89,7 @@ export const useGetData = <T>(
             // Vô hiệu hóa request cũ khi dependencies thay đổi
             latestFetchRef.current++;
         };
-    }, [id, page, rowsPerPage, searchTerm, fetchData, debounceGet]);
+    }, [id, page, rowsPerPage, searchTerm, fetchData, debounceGet, status]);
 
     // Chuyển trang
     const handlePageChange = useCallback((newPage: number) => {

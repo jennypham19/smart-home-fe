@@ -86,6 +86,10 @@ const InputSelect: React.FC<InputSelectProps> = ({
     ? Array.isArray(value) && value.length > 0
     : value !== null && value !== undefined && value !== '';
 
+  // Có label -> chế độ floating label (click đẩy label lên viền).
+  // Không có label -> chế độ placeholder bên trong như cũ.
+  const floating = !!label;
+
   
   const finalOptions = React.useMemo(() => {
     if (transformOptions) return transformOptions(options);
@@ -207,20 +211,26 @@ const InputSelect: React.FC<InputSelectProps> = ({
         ...sx,
       }}
     >
-      <InputLabel sx={{ fontSize: '14px' }} id={`${name}-label`}>
-        {label}
-      </InputLabel>
+      {/* Có label -> dùng floating label chuẩn MUI (click sẽ đẩy label lên viền) */}
+      {floating && (
+        <InputLabel
+          id={`${name}-label`}
+          sx={{ fontSize: '14px', color: C.textMuted, '&.Mui-focused': { color: C.text } }}
+        >
+          {label}
+        </InputLabel>
+      )}
       <Select
         open={open}
         onOpen={() => setOpen(true)}
         onClose={() => setOpen(false)}
-        displayEmpty
-        labelId={`${name}-label`}
+        displayEmpty={!floating}
+        labelId={floating ? `${name}-label` : undefined}
+        label={floating ? label : undefined}
         id={`${name}-select`}
         name={name}
         value={multiple ? (Array.isArray(value) ? value : value ? [value] : []) : value}
         onChange={handleChange}
-        label={label}
         multiple={multiple}
         IconComponent={() => {
           const iconSx = {
@@ -266,7 +276,8 @@ const InputSelect: React.FC<InputSelectProps> = ({
               ? !Array.isArray(selected) || selected.length === 0
               : selected === null || selected === undefined || selected === '';
           if (isEmpty) {
-            return <span style={{ color: '#aaa' }}>{placeholder}</span>;
+            // Floating mode: để trống cho label tự nổi lên; placeholder mode: hiện placeholder
+            return floating ? <span /> : <span style={{ color: C.textMuted }}>{placeholder}</span>;
           }
 
           return getSelectedLabel();
