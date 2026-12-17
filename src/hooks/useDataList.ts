@@ -4,15 +4,17 @@ import { debounce } from "lodash";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 interface FetchParams {
-  page: number;
-  limit: number;
-  searchTerm?: string;
-  status?: string;
+    id: string
+    page: number;
+    limit: number;
+    status?: string;
+    searchTerm?: string;
 }
 
 export const useDataList = <T>(
     fn: (params: FetchParams, type?: string) => Promise<HttpResponse<PaginatedResponse<T>>>,
     rowsPerPage: number = 10, 
+    id: string,
     status?: string,
 ) => {
     const [listData, setListData] = useState<T[]>([]);
@@ -22,20 +24,26 @@ export const useDataList = <T>(
     const [error, setError] = useState<string | null>(null);
     const [searchTerm, setSearchTerm] = useState('');
 
+    // Lưu request mới nhất
     const latestFetchRef = useRef<number>(0);
 
-    const fetchData = useCallback(async(page: number, limit: number, status?: string, searchTerm?: string) => {
+    // Tránh việc fn thay đổi reference làm hook fetch liên tục
+    const fnRef = useRef(fn);
+    fnRef.current = fn
+
+    const fetchData = useCallback(async(id: string, page: number, limit: number, status?: string, searchTerm?: string) => {
+        const fetchId = ++latestFetchRef.current;
         setLoading(true);
-        const fetchId = Date.now();
-        latestFetchRef.current = fetchId;
+        setError(null)
         try {
-            const res = await fn({ page: page, limit: limit, status: status, searchTerm: searchTerm});
+            const res = await fn({ id: id,  page: page, limit: limit, status: status, searchTerm: searchTerm});
             // Chặn kết quả cũ ghi đè khi debounce bị overlap
             if (latestFetchRef.current !== fetchId) return;
 
             const data = res.data?.data as any as T[];
-            setListData(data);
             const total = res.data?.total as any as number;
+
+            setListData(data);
             setTotal(total)
         } catch (error: any) {
             if (latestFetchRef.current !== fetchId) return;
@@ -47,11 +55,14 @@ export const useDataList = <T>(
                 setLoading(false);
             }
         }
-    }, [fn]);
+        // Dùng fnRef.current (luôn là bản mới nhất) nên không cần fn trong deps.
+        // Để [] giúp fetchData ổn định, tránh tái tạo gây fetch lặp vô hạn.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     const debounceGet = useMemo(
-        () => debounce((page: number, limit: number, status?: string, searchTerm?: string) => {
-            fetchData(page, limit, status, searchTerm);
+        () => debounce((id: string, page: number, limit: number, status?: string, searchTerm?: string) => {
+            fetchData(id, page, limit, status, searchTerm);
         }, 500),
         [fetchData]
     )
@@ -59,18 +70,38 @@ export const useDataList = <T>(
     // Lần đầu hoặc khi page/status/curator thay đổi -> fetch ngay
     useEffect(() => {
         debounceGet.cancel(); // ngắt debounce cũ
-        fetchData(page, rowsPerPage, status);
-        if(searchTerm) debounceGet(page, rowsPerPage, status, searchTerm);
-        return () => debounceGet.cancel();
-  } , [page, rowsPerPage, status, searchTerm]);
+        // Guard: chưa có id (vd profile chưa load xong) thì không gọi API
+        if (!id) return;
 
-    const handlePageChange = (newPage: any) => {
-        setPage(newPage)
-    }
+        if(searchTerm.trim()) {
+            debounceGet(id, page, rowsPerPage, status, searchTerm.trim());
+        } else {
+            fetchData(id, page, rowsPerPage, status);
+        }
+        return () => {
+            debounceGet.cancel();
 
-    const handleSearch = (value: string) => {
+            // Vô hiệu hóa request cũ khi dependencies thay đổi
+            latestFetchRef.current++;
+        };
+  } , [id, page, rowsPerPage, status, searchTerm, fetchData, debounceGet]);
+
+    // Chuyển trang
+    const handlePageChange = useCallback((newPage: number) => {
+        setPage(newPage);
+    }, []);
+
+    // Tìm kiếm và reset trang
+    const handleSearch = useCallback((value: string) => {
         setSearchTerm(value);
-    }
+        setPage(1);
+    }, []);
+
+    // Reset dữ liệu phân trang
+    const resetPagination = useCallback(() => {
+        setPage(1);
+        setSearchTerm("");
+    }, []);
 
     return {
         listData,
@@ -83,7 +114,9 @@ export const useDataList = <T>(
         page,
         rowsPerPage,
         fetchData,
+        setPage,
         setLoading,
         setListData,
+        resetPagination
     }
 }
