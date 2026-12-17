@@ -76,6 +76,10 @@ export const getOrders = async(id: string,getParams: GetParams) : Promise<HttpRe
   if(getParams.searchTerm && getParams.searchTerm.trim()) {
     params.searchTerm = getParams.searchTerm
   };
+
+  if(getParams.status !== 'all'){
+    params.status = getParams.status
+  };
   const response = await HttpClient.get<{
     success: boolean,
     message: string,
@@ -233,8 +237,8 @@ export const getListExchangeOrderWithPendingApproval = async(getParams: GetParam
 }
 
 // Lấy danh sách đơn hàng giao nhận có trạng thái pending_approval (Chờ phê duyệt)
-export const getListExchangeOrders = async(getParams: GetParams) : Promise<HttpResponse<PaginatedResponse<IExchangeOrder>>>=> {
-  const url = `${prefix}/exchange-orders`;
+export const getListExchangeOrders = async(id: string, getParams: GetParams) : Promise<HttpResponse<PaginatedResponse<IExchangeOrder>>>=> {
+  const url = `${prefix}/exchange-orders/${id}`;
   const params: Record<string, any> = {
     page: getParams.page,
     limit: getParams.limit,

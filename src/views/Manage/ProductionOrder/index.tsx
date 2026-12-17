@@ -64,6 +64,7 @@ import CompletedOrder from '../ProductionEmployee/components/CompletedOrder';
 import { useDataList } from '@/hooks/useDataList';
 import { useGetData } from '@/hooks/useGetData';
 import SearchTextBox from '../components/SearchTextBox';
+import InputSelect from '@/components/InputSelect';
 
 /* ------------------------------------------------------------------ */
 /* Dữ liệu mẫu                                                         */
@@ -72,44 +73,16 @@ type BtnKind = 'submit' | 'edit';
 type BtnStyle = 'primary' | 'outlined' | 'disabled';
 type CardButton = { kind: BtnKind; style: BtnStyle };
 
-/* ------------------------------------------------------------------ */
-/* Nút lọc dạng chip                                                   */
-/* ------------------------------------------------------------------ */
-const FilterChip = ({
-  icon,
-  label,
-  active = false,
-  onClick,
-}: {
-  icon?: ReactNode;
-  label: string;
-  active?: boolean;
-  onClick?: () => void;
-}) => (
-  <Button
-    onClick={onClick}
-    startIcon={icon}
-    sx={{
-      textTransform: 'none',
-      fontWeight: 600,
-      fontSize: 14,
-      borderRadius: 2,
-      px: 2,
-      py: 1,
-      whiteSpace: 'nowrap',
-      color: active ? '#fff' : C.text,
-      bgcolor: active ? C.cyan : 'transparent',
-      border: `1px solid ${active ? C.cyan : C.border}`,
-      '&:hover': {
-        bgcolor: active ? '#1FA3E0' : 'rgba(255,255,255,0.04)',
-        borderColor: active ? '#1FA3E0' : C.textMuted,
-      },
-    }}
-  >
-    {label}
-  </Button>
-);
-
+const STATUS_DATA = [
+  { id: 1, label: "Tất cả", value: 'all' },
+  { id: 2, label: "Chờ quản lý duyệt", value: 'pending_manager_approval' },
+  { id: 3, label: "Chờ sản xuất", value: 'pending_production' },
+  { id: 4, label: "Đang sản xuất", value: 'in_production' },
+  { id: 5, label: "Đã sản xuất", value: 'production_completed' },
+  { id: 6, label: "Quản lý duyệt", value: 'manager_approved' },
+  { id: 7, label: "Quản lý từ chối", value: 'manager_rejected' },
+  { id: 8, label: "Khách hàng hủy", value: 'cancelled' },
+]
 
 const CardActionButton = ({ order, onHandleButton }: { order: IOrder, onHandleButton: (type: string, order: IOrder) => void }) => {
   const base = {
@@ -236,14 +209,13 @@ const ProductionCard = ({ order, onHandleButton }: { order: IOrder, onHandleButt
 /* ================================================================== */
 const ProductionOrder = () => {
   const { profile } = useAuth();
-  const [activeCardFilter, setActiveCardFilter] = useState('filter');
-  const [activeTableFilter, setActiveTableFilter] = useState('filter');
   const [typeProductionOrder, setTypeProductionOrder] = useState<{ open: boolean, type: string | null }>({ open: false, type: null });
   const [orderCode, setOrderCode] = useState<{order_code: string}>({order_code: ''});
   const [orderId, setOrderId] = useState<string>('')
   const notify = useNotification();
   const [order, setOrder] = useState<IOrder | null>(null);
   const [cancelOrderType, setCancelOrderType] = useState<{ open: boolean, status: string | null}>({ open: false, status: null })
+  const [status, setStatus] = useState('all')
 
   const {
     listData,
@@ -255,9 +227,8 @@ const ProductionOrder = () => {
     total,
     handlePageChange,
     handleSearch,
-    setListData,
     setLoading,
-    searchTerm
+    searchTerm,
   } = useGetData<IOrder>((params) => getOrders(params.id, params), 5, profile?.id ?? '');
   
   // Realtime: BE broadcast { event, data } qua ws://<host>/ws (không cần token)
@@ -269,7 +240,7 @@ const ProductionOrder = () => {
       if (msg?.event === "orders:updated" && msg.data) {
         // Giữ nguyên bộ lọc đang áp dụng (searchTerm) khi refetch realtime,
         // nếu không list sẽ bị ghi đè bằng toàn bộ bản ghi.
-        profile && fetchData(profile?.id, page, rowsPerPage, searchTerm)
+        profile && fetchData(profile?.id, page, rowsPerPage, searchTerm, status)
         // setListData(msg.data.data as IOrder[])
       }
       // event 'connected' và các event khác: bỏ qua
@@ -389,7 +360,7 @@ const ProductionOrder = () => {
         cancelledReason: reason
       }
 
-      const res = order && await cancelledOrSendApprovalProductionOrder(order.id, cancelledPayload)
+      order && await cancelledOrSendApprovalProductionOrder(order.id, cancelledPayload)
 
       notify({
         message: cancelOrderType.status === OrderStatus.PENDING_MANAGER_APPROVAL ? "Hủy đơn hàng thành công" : "Gửi yêu cầu hủy đơn thành công",
@@ -404,6 +375,11 @@ const ProductionOrder = () => {
     } finally{
       setLoading(false)
     }
+  }
+
+  const handleSearchStatus = (name: string, value: any) => {
+      setStatus(value)
+      profile && fetchData(profile.id, page, rowsPerPage, value)
   }
   const completedOrder = listData.filter(order => order.status === OrderStatus.PRODUCTION_COMPLETED)
   
@@ -479,36 +455,29 @@ const ProductionOrder = () => {
           <Stack
             direction={{ xs: 'column', md: 'row' }}
             alignItems={{ xs: 'stretch', md: 'center' }}
-            justifyContent="space-between"
             spacing={2}
             sx={{ mb: 2 }}
           >
-            {/* <Stack direction="row" spacing={1.5} sx={{ overflowX: 'auto', pb: { xs: 1, md: 0 } }}>
-              <FilterChip
-                icon={<FilterList sx={{ fontSize: 18 }} />}
-                label="Bộ lọc"
-                active={activeTableFilter === 'filter'}
-                onClick={() => setActiveTableFilter('filter')}
-              />
-              <FilterChip
-                icon={<HighlightOff sx={{ fontSize: 18 }} />}
-                label="Đơn chưa duyệt"
-                active={activeTableFilter === 'pending'}
-                onClick={() => setActiveTableFilter('pending')}
-              />
-              <FilterChip
-                icon={<TaskAltOutlined sx={{ fontSize: 18 }} />}
-                label="Đơn đã duyệt"
-                active={activeTableFilter === 'approved'}
-                onClick={() => setActiveTableFilter('approved')}
-              />
-            </Stack> */}
-
             <SearchTextBox
               initialValue={searchTerm}
               onSearch={handleSearch}
               placeholder='Tìm kiếm theo mã, tên đơn hàng'
             />
+            <Stack width={{ xs: '50%', md: '20%' }}>
+              <InputSelect
+                label='Trạng thái'
+                name='status'
+                value={status}
+                onChange={handleSearchStatus}
+                options={STATUS_DATA}
+                transformOptions={(data) =>
+                  data.map((item) => ({
+                    label: item.label,
+                    value: item.value
+                  }))
+                }
+              />
+            </Stack>
           </Stack>
 
           {/* Bảng (cuộn ngang trên màn nhỏ) */}
