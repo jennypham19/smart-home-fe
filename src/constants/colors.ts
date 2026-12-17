@@ -42,7 +42,8 @@ export const C = {
   orange: '#F59E0B',
   base: '#1FA3E0',
   track: 'rgba(255,255,255,0.12)',
-  bgMuted: '#080b14'
+  bgMuted: '#080b14',
+  btnGradient: "linear-gradient(180deg, #3BA7F0 0%, #2F80ED 100%)",
 };
 
  // Nền mờ theo màu (dùng cho chip / tile icon)

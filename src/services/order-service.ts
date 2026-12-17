@@ -298,6 +298,31 @@ export const getListOrdersForProductionEmployee = (id: string) => {
   return HttpClient.get<any, HttpResponse<any>>(`${prefix}/list-orders-for-production-employee/${id}`);
 }
 
+// Lấy danh sách đơn hàng cho nhân viên sản xuất theo 1 trạng thái (table) - phân trang + tìm kiếm
+// Dùng khi bấm "Xem tất cả" ở từng cột kanban
+export const getOrdersForProductionEmployeeByStatus = async(id: string, getParams: GetParams) : Promise<HttpResponse<PaginatedResponse<IOrder>>>=> {
+  const url = `${prefix}/orders-for-production-employee-by-status/${id}`;
+  const params: Record<string, any> = {
+    status: getParams.status,
+    page: getParams.page,
+    limit: getParams.limit,
+  }
+  if(getParams.searchTerm && getParams.searchTerm.trim()) {
+    params.searchTerm = getParams.searchTerm
+  };
+  const response = await HttpClient.get<{
+    success: boolean,
+    message: string,
+    data: PaginatedResponse<IOrder>
+  }>(url, { params });
+
+  if(response.data && response.success && response.data){
+    return response;
+  }else{
+    throw new Error(response.message || 'Failed to fetch list orders');
+  }
+}
+
 
 
 // Lấy danh sách chi tiết đơn hàng theo id

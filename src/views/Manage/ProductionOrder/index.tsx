@@ -63,6 +63,7 @@ import Page from '@/components/Page';
 import CompletedOrder from '../ProductionEmployee/components/CompletedOrder';
 import { useDataList } from '@/hooks/useDataList';
 import { useGetData } from '@/hooks/useGetData';
+import SearchTextBox from '../components/SearchTextBox';
 
 /* ------------------------------------------------------------------ */
 /* Dữ liệu mẫu                                                         */
@@ -255,7 +256,8 @@ const ProductionOrder = () => {
     handlePageChange,
     handleSearch,
     setListData,
-    setLoading
+    setLoading,
+    searchTerm
   } = useGetData<IOrder>((params) => getOrders(params.id, params), 5, profile?.id ?? '');
   
   // Realtime: BE broadcast { event, data } qua ws://<host>/ws (không cần token)
@@ -265,7 +267,9 @@ const ProductionOrder = () => {
     onMessage: (msg) => {
       // BE gửi event 'orders:updated' kèm snapshot { data, statusCounts } ở msg.data
       if (msg?.event === "orders:updated" && msg.data) {
-        profile && fetchData(profile?.id, page, rowsPerPage)
+        // Giữ nguyên bộ lọc đang áp dụng (searchTerm) khi refetch realtime,
+        // nếu không list sẽ bị ghi đè bằng toàn bộ bản ghi.
+        profile && fetchData(profile?.id, page, rowsPerPage, searchTerm)
         // setListData(msg.data.data as IOrder[])
       }
       // event 'connected' và các event khác: bỏ qua
@@ -321,7 +325,7 @@ const ProductionOrder = () => {
           severity: 'success'
         })
         handleCloseTypeProductionOrder('delete')
-        profile && fetchData(profile.id, page, rowsPerPage)
+        profile && fetchData(profile.id, page, rowsPerPage, searchTerm)
       } catch (error: any) {
         notify({
           message: error.message,
@@ -500,29 +504,11 @@ const ProductionOrder = () => {
               />
             </Stack> */}
 
-            <Box
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 1,
-                border: `1px solid ${C.border}`,
-                borderRadius: 2,
-                px: 1.5,
-                py: 0.75,
-                width: { xs: '100%', md: 280 },
-              }}
-            >
-              <Search sx={{ color: C.textMuted, fontSize: 20 }} />
-              <InputBase
-                placeholder="Tìm kiếm nội dung..."
-                sx={{
-                  color: C.text,
-                  fontSize: 14,
-                  flex: 1,
-                  '& input::placeholder': { color: C.textMuted, opacity: 1 },
-                }}
-              />
-            </Box>
+            <SearchTextBox
+              initialValue={searchTerm}
+              onSearch={handleSearch}
+              placeholder='Tìm kiếm theo mã, tên đơn hàng'
+            />
           </Stack>
 
           {/* Bảng (cuộn ngang trên màn nhỏ) */}

@@ -32,6 +32,7 @@ import CompletedOrder from "./components/CompletedOrder";
 import Page from "@/components/Page";
 import useAuth from "@/hooks/useAuth";
 import { OrderStatus } from "@/constants/status";
+import ListProductionOrderByStatus from "./ListProductionOrderByStatus";
 
 /* ------------------------------------------------------------------ */
 /* Palette                                                             */
@@ -195,12 +196,14 @@ const StatusColumn = ({
   column,
   orders,
   count,
-  onHandleOpen
+  onHandleOpen,
+  onViewAll
 }: {
   column: ColumnConfig;
   orders: OrderItem[];
   count: number;
   onHandleOpen: (key: string, orderId: string) => void;
+  onViewAll: (status: string) => void;
 }) => (
   <Box>
     {/* Header cột */}
@@ -255,6 +258,7 @@ const StatusColumn = ({
       )}
     </Stack>
     <Button
+      onClick={() => onViewAll(column.key)}
       fullWidth
       variant="outlined"
       endIcon={<ArrowForward/>}
@@ -278,7 +282,8 @@ const PackingManagement = () => {
   const { profile } = useAuth();
   const [orders, setOrders] = useState<OrdersData | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
-  const [typeOrder, setTypeOrder] = useState<{ open: boolean, type: string | null, orderId: string | null }>({ open: false, type: null, orderId: null })
+  const [typeOrder, setTypeOrder] = useState<{ open: boolean, type: string | null, orderId: string | null }>({ open: false, type: null, orderId: null });
+  const [productionOrderStatus, setProductionOrderStatus] = useState<{ status: string | null, open: boolean }>({ status: null, open: false })
 
   const fetchOrders = async (id: string) => {
     setLoading(true);
@@ -316,6 +321,7 @@ const PackingManagement = () => {
 
   const groups = orders?.data;
   const counts = orders?.statusCounts;
+  
   // Mở dialog theo key trạng thái + kèm id của đơn được bấm để xem chi tiết
   const handleOpenButton = (type: string, orderId: string) => {
     switch (type) {
@@ -344,49 +350,68 @@ const PackingManagement = () => {
         break;
     }
   }
+
+  const handleOpenViewAll = (status: string) => {
+    if(!status) return;
+    setProductionOrderStatus({ open: true, status: status })
+  }
+  
+  const handleCloseViewAll = () => {
+    setProductionOrderStatus({ open: false, status: status })
+  }
   return (
     <Page title="Quản lý đóng hàng">
-      <Box sx={{ bgcolor: C.bg, minHeight: "100%", p: { xs: 2, sm: 3, md: 4 } }}>
-        {loading ? (
-          <Stack alignItems="center" justifyContent="center" sx={{ py: 10 }}>
-            <CircularProgress sx={{ color: C.blue }} />
-          </Stack>
-        ) : (
-          <Grid container spacing={{ xs: 2, md: 8 }}>
-            {columns.map((column) => (
-              <Grid key={column.key} size={{ xs: 12, md: 4 }}>
-                <StatusColumn
-                  column={column}
-                  orders={groups?.[column.key] ?? []}
-                  count={counts?.[column.key] ?? 0}
-                  onHandleOpen={handleOpenButton}
-                />
-              </Grid>
-            ))}
-          </Grid>
-        )}
-        {typeOrder.open && typeOrder.type === 'pending_production' && (
-          <PendingPackaging
-            open={typeOrder.open}
-            orderId={typeOrder.orderId}
-            onClose={() => handleCloseButton('pending_production')}
-          />
-        )}
-        {typeOrder.open && typeOrder.type === 'in_production' && (
-          <PendingPackaging
-            open={typeOrder.open}
-            orderId={typeOrder.orderId}
-            onClose={() => handleCloseButton('in_production')}
-          />
-        )}
-        {typeOrder.open && typeOrder.type === 'production_completed' && (
-          <CompletedOrder
-            open={typeOrder.open}
-            orderId={typeOrder.orderId}
-            onClose={() => handleCloseButton('production_completed')}
-          />
-        )}
-      </Box>
+      {!productionOrderStatus.open && (
+        <Box sx={{ bgcolor: C.bg, minHeight: "100%", p: { xs: 2, sm: 3, md: 4 } }}>
+          {loading ? (
+            <Stack alignItems="center" justifyContent="center" sx={{ py: 10 }}>
+              <CircularProgress sx={{ color: C.blue }} />
+            </Stack>
+          ) : (
+            <Grid container spacing={{ xs: 2, md: 8 }}>
+              {columns.map((column) => (
+                <Grid key={column.key} size={{ xs: 12, md: 4 }}>
+                  <StatusColumn
+                    onViewAll={handleOpenViewAll}
+                    column={column}
+                    orders={groups?.[column.key] ?? []}
+                    count={counts?.[column.key] ?? 0}
+                    onHandleOpen={handleOpenButton}
+                  />
+                </Grid>
+              ))}
+            </Grid>
+          )}
+          {typeOrder.open && typeOrder.type === 'pending_production' && (
+            <PendingPackaging
+              open={typeOrder.open}
+              orderId={typeOrder.orderId}
+              onClose={() => handleCloseButton('pending_production')}
+            />
+          )}
+          {typeOrder.open && typeOrder.type === 'in_production' && (
+            <PendingPackaging
+              open={typeOrder.open}
+              orderId={typeOrder.orderId}
+              onClose={() => handleCloseButton('in_production')}
+            />
+          )}
+          {typeOrder.open && typeOrder.type === 'production_completed' && (
+            <CompletedOrder
+              open={typeOrder.open}
+              orderId={typeOrder.orderId}
+              onClose={() => handleCloseButton('production_completed')}
+            />
+          )}
+        </Box>        
+      )}
+      {productionOrderStatus.open && productionOrderStatus.status && profile?.id && (
+        <ListProductionOrderByStatus
+          status={productionOrderStatus.status}
+          onClose={handleCloseViewAll}
+          id={profile.id}
+        />
+      )}
     </Page>
   );
 }
