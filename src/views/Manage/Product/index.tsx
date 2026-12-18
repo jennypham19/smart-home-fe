@@ -25,6 +25,7 @@ import {
   DeleteOutline,
   EditOutlined,
   FilterList,
+  GridViewOutlined,
   InsightsOutlined,
   Inventory2Outlined,
   KeyboardArrowDown,
@@ -47,6 +48,7 @@ import ViewProduct from './components/ViewProduct';
 import useNotification from '@/hooks/useNotification';
 import DialogConfirm from '@/views/components/DialogConfirm';
 import EditProduct from './components/EditProduct';
+import Categories from './Categories';
 
 /* ------------------------------------------------------------------ */
 /* Dữ liệu mẫu                                                         */
@@ -185,7 +187,8 @@ const Product = () => {
   const [category, setCategory] = useState('');
   const [status, setStatus] = useState('');
   const [typeProduct, setTypeProduct] = useState<{ open: boolean, type: string | null }>({ open: false, type: null });
-  const [product, setProduct] = useState<IProduct | null>(null)
+  const [product, setProduct] = useState<IProduct | null>(null);
+  const [openCategory, setOpenCategory] = useState(false);
   const {
     listData,
     loading,
@@ -273,181 +276,217 @@ const Product = () => {
     handleCloseTypeProduct('delete')
   }
 
+
+  // Quản lý danh mục
+  const handleOpenCategory = () => {
+    setOpenCategory(true)
+  }
+
+  const handleCloseCategory = () => {
+    setOpenCategory(false)
+  }
   return (
     <Page title="Sản phẩm">
-      <Box sx={{ bgcolor: C.bg, p: { xs: 2, sm: 3, md: 4 } }}>
-        {/* Header */}
-        {((profile?.role === ROLE.ADMIN) || (profile?.role === ROLE.MANAGER) || (profile?.role === ROLE.APPLICATION_EMPLOYEE)) && (
-          <Stack
-            direction={{ xs: 'column', sm: 'row' }}
-            alignItems={{ xs: 'flex-start', sm: 'center' }}
-            justifyContent="space-between"
-            spacing={2}
-            sx={{ mb: 3 }}
-          >
-            <Box>
-              <Typography sx={{ color: C.text, fontSize: { xs: 22, md: 28 }, fontWeight: 700 }}>
-                Quản lý sản phẩm
-              </Typography>
-              <Typography sx={{ color: C.textMuted, fontSize: 14 }}>
-                Quản trị kho hàng và thông số kĩ thuật của hệ thống
-              </Typography>
-            </Box>
-            <Button
-              variant="contained"
-              startIcon={<Add />}
-              sx={{
-                textTransform: 'none',
-                fontWeight: 600,
-                borderRadius: 2,
-                px: 2.5,
-                py: 1,
-                whiteSpace: 'nowrap',
-                bgcolor: C.cyan,
-                color: C.text,
-                '&:hover': { bgcolor: '#1FA3E0' },
-              }}
-              onClick={() => handleOpenAddProduct('add')}
+      {!openCategory && (
+        <Box sx={{ bgcolor: C.bg, p: { xs: 2, sm: 3, md: 4 } }}>
+          {/* Header */}
+          {((profile?.role === ROLE.ADMIN) || (profile?.role === ROLE.MANAGER) || (profile?.role === ROLE.APPLICATION_EMPLOYEE)) && (
+            <Stack
+              direction={{ xs: 'column', sm: 'row' }}
+              alignItems={{ xs: 'flex-start', sm: 'center' }}
+              justifyContent="space-between"
+              spacing={2}
+              sx={{ mb: 3 }}
             >
-              Thêm sản phẩm mới
-            </Button>
-          </Stack>          
-        )}
-
-        {loading && <Backdrop open={loading} />}
-        {error && !loading && (
-          <Alert severity='error' sx={{ my: 2 }}>{error}</Alert>
-        )}
-        {!loading && !error && (
-          <>
-            {/* Thẻ thống kê */}
-            {((profile?.role === ROLE.ADMIN) || (profile?.role === ROLE.MANAGER) || (profile?.role === ROLE.APPLICATION_EMPLOYEE)) && (
-              <Grid container spacing={{ xs: 2, md: 3 }} sx={{ mb: 3 }}>
-                {stats.map((stat) => (
-                  <Grid key={stat.label} size={{ xs: 12, sm: 6, md: 2.4 }}>
-                    <StatCard stat={stat} />
-                  </Grid>
-                ))}
-              </Grid>          
-            )}
-
-            {/* Bảng */}
-            <Box
-              sx={{
-                bgcolor: C.card,
-                border: `1px solid ${C.border}`,
-                borderRadius: 3,
-                p: { xs: 2, md: 3 },
-              }}
-            >
-              {/* Thanh lọc */}
-              <Stack
-                direction="row"
-                spacing={1.5}
-                useFlexGap
-                sx={{ mb: 2 }}
-              >
-                <FilterSelect
-                  placeholder="Tất cả danh mục"
-                  value={category}
-                  onChange={setCategory}
-                  options={['Đồ điện tử', 'Phụ kiện']}
-                />
-                <FilterSelect
-                  placeholder="Trạng thái"
-                  value={status}
-                  onChange={setStatus}
-                  options={['Còn hàng', 'Hết hàng', 'Đang nhập']}
-                />
-              </Stack>
-
-              {/* Bảng (cuộn ngang trên màn nhỏ) */}
-              <Box sx={{ overflowX: 'auto' }}>
-                <Table sx={{ minWidth: 900 }}>
-                  <TableHead>
-                    <TableRow sx={{ bgcolor: 'rgba(255,255,255,0.04)' }}>
-                      {['Tên sản phẩm', 'Danh mục', 'Thương hiệu', 'Mã SKU', 'Trạng thái', 'Số lượng', 'Thao tác'].map(
-                        (h) => (
-                          <TableCell
-                            key={h}
-                            align={h === 'Thao tác' ? 'center' : 'left'}
-                            sx={{
-                              color: C.textMuted,
-                              fontWeight: 700,
-                              borderColor: C.border,
-                              whiteSpace: 'nowrap',
-                            }}
-                          >
-                            {h}
-                          </TableCell>
-                        ),
-                      )}
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {listData.map((product) => {
-                      return (
-                        <TableRow key={product.id} hover sx={{ '&:hover': { bgcolor: 'rgba(255,255,255,0.03)' } }}>
-                          <TableCell sx={{ color: C.text, borderColor: C.border, whiteSpace: 'nowrap' }}>
-                            {product.name}
-                          </TableCell>
-                          <TableCell sx={{ color: C.text, borderColor: C.border, whiteSpace: 'nowrap' }}>
-                            {getCategoryProductLabel(product.category)}
-                          </TableCell>
-                          <TableCell sx={{ color: C.text, borderColor: C.border, whiteSpace: 'nowrap' }}>
-                            {product.brand}
-                          </TableCell>
-                          <TableCell sx={{ color: C.text, borderColor: C.border }}>{product.skuCode}</TableCell>
-                          <TableCell sx={{ borderColor: C.border }}>
-                            <Chip
-                              label={getProductStatusLabel(product.status)}
-                              color={getStatusProductColor(product.status).color}
-                              sx={{ fontWeight: 600, borderRadius: 999 }}
-                            />
-                          </TableCell>
-                          <TableCell sx={{ color: C.text, borderColor: C.border }}>{product.amount}</TableCell>
-                          <TableCell align="center" sx={{ borderColor: C.border }}>
-                            <Stack direction="row" spacing={1} justifyContent="center">
-                              <TableActionButton toolTip='Xem chi tiết' onHandleOpenButton={() => handleOpenTypeProduct('view', product)} icon={<VisibilityOutlined fontSize="small" />} />
-                              <TableActionButton toolTip='Chỉnh sửa' onHandleOpenButton={() => handleOpenTypeProduct('edit', product)} icon={<EditOutlined fontSize="small" />} />
-                              <TableActionButton toolTip='Xóa' onHandleOpenButton={() => handleOpenTypeProduct('delete', product)} icon={<DeleteOutline fontSize="small" />} />
-                            </Stack>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              </Box>
-
-              {/* Footer phân trang */}
-              <Stack
-                direction={{ xs: 'column', sm: 'row' }}
-                alignItems="center"
-                justifyContent="space-between"
-                spacing={2}
-                sx={{ pt: 3 }}
-              >
-                <Typography sx={{ color: C.textMuted, fontSize: 14 }}>
-                  {total === 0
-                    ? 'Hiển thị 0 của 0 sản phẩm'
-                    : `Hiển thị ${(page - 1) * rowsPerPage + 1} - ${Math.min(page * rowsPerPage, total)} của ${total} sản phẩm`
-                  }
+              <Box>
+                <Typography sx={{ color: C.text, fontSize: { xs: 22, md: 28 }, fontWeight: 700 }}>
+                  Quản lý sản phẩm
                 </Typography>
-                <CustomPagination
-                  page={page}
-                  count={total}
-                  rowsPerPage={rowsPerPage}
-                  onPageChange={handlePageChange}
-                />
+                <Typography sx={{ color: C.textMuted, fontSize: 14 }}>
+                  Quản trị kho hàng và thông số kĩ thuật của hệ thống
+                </Typography>
+              </Box>
+              <Stack display='flex' flexDirection='row' gap={1}>
+                <Button
+                  onClick={handleOpenCategory}
+                  startIcon={<GridViewOutlined/>}
+                  sx={{
+                    textTransform: 'none',
+                    fontWeight: 600,
+                    borderRadius: 2,
+                    px: 2.5,
+                    py: 1,
+                    whiteSpace: 'nowrap',
+                    bgcolor: C.cyan,
+                    color: C.text,
+                    '&:hover': { bgcolor: '#1FA3E0' },
+                  }}
+                >
+                  Quản lý danh mục
+                </Button>
+                <Button
+                  variant="contained"
+                  startIcon={<Add />}
+                  sx={{
+                    textTransform: 'none',
+                    fontWeight: 600,
+                    borderRadius: 2,
+                    px: 2.5,
+                    py: 1,
+                    whiteSpace: 'nowrap',
+                    bgcolor: C.cyan,
+                    color: C.text,
+                    '&:hover': { bgcolor: '#1FA3E0' },
+                  }}
+                  onClick={() => handleOpenAddProduct('add')}
+                >
+                  Thêm sản phẩm mới
+                </Button>
               </Stack>
-            </Box>
-          </>
-        )}
+            </Stack>          
+          )}
+
+          {loading && <Backdrop open={loading} />}
+          {error && !loading && (
+            <Alert severity='error' sx={{ my: 2 }}>{error}</Alert>
+          )}
+          {!loading && !error && (
+            <>
+              {/* Thẻ thống kê */}
+              {((profile?.role === ROLE.ADMIN) || (profile?.role === ROLE.MANAGER) || (profile?.role === ROLE.APPLICATION_EMPLOYEE)) && (
+                <Grid container spacing={{ xs: 2, md: 3 }} sx={{ mb: 3 }}>
+                  {stats.map((stat) => (
+                    <Grid key={stat.label} size={{ xs: 12, sm: 6, md: 2.4 }}>
+                      <StatCard stat={stat} />
+                    </Grid>
+                  ))}
+                </Grid>          
+              )}
+
+              {/* Bảng */}
+              <Box
+                sx={{
+                  bgcolor: C.card,
+                  border: `1px solid ${C.border}`,
+                  borderRadius: 3,
+                  p: { xs: 2, md: 3 },
+                }}
+              >
+                {/* Thanh lọc */}
+                <Stack
+                  direction="row"
+                  spacing={1.5}
+                  useFlexGap
+                  sx={{ mb: 2 }}
+                >
+                  <FilterSelect
+                    placeholder="Tất cả danh mục"
+                    value={category}
+                    onChange={setCategory}
+                    options={['Đồ điện tử', 'Phụ kiện']}
+                  />
+                  <FilterSelect
+                    placeholder="Trạng thái"
+                    value={status}
+                    onChange={setStatus}
+                    options={['Còn hàng', 'Hết hàng', 'Đang nhập']}
+                  />
+                </Stack>
+
+                {/* Bảng (cuộn ngang trên màn nhỏ) */}
+                <Box sx={{ overflowX: 'auto' }}>
+                  <Table sx={{ minWidth: 900 }}>
+                    <TableHead>
+                      <TableRow sx={{ bgcolor: 'rgba(255,255,255,0.04)' }}>
+                        {['Tên sản phẩm', 'Danh mục', 'Thương hiệu', 'Mã SKU', 'Trạng thái', 'Số lượng', 'Thao tác'].map(
+                          (h) => (
+                            <TableCell
+                              key={h}
+                              align={h === 'Thao tác' ? 'center' : 'left'}
+                              sx={{
+                                color: C.textMuted,
+                                fontWeight: 700,
+                                borderColor: C.border,
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
+                              {h}
+                            </TableCell>
+                          ),
+                        )}
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {listData.map((product) => {
+                        return (
+                          <TableRow key={product.id} hover sx={{ '&:hover': { bgcolor: 'rgba(255,255,255,0.03)' } }}>
+                            <TableCell sx={{ color: C.text, borderColor: C.border, whiteSpace: 'nowrap' }}>
+                              {product.name}
+                            </TableCell>
+                            <TableCell sx={{ color: C.text, borderColor: C.border, whiteSpace: 'nowrap' }}>
+                              {getCategoryProductLabel(product.category)}
+                            </TableCell>
+                            <TableCell sx={{ color: C.text, borderColor: C.border, whiteSpace: 'nowrap' }}>
+                              {product.brand}
+                            </TableCell>
+                            <TableCell sx={{ color: C.text, borderColor: C.border }}>{product.skuCode}</TableCell>
+                            <TableCell sx={{ borderColor: C.border }}>
+                              <Chip
+                                label={getProductStatusLabel(product.status)}
+                                color={getStatusProductColor(product.status).color}
+                                sx={{ fontWeight: 600, borderRadius: 999 }}
+                              />
+                            </TableCell>
+                            <TableCell sx={{ color: C.text, borderColor: C.border }}>{product.amount}</TableCell>
+                            <TableCell align="center" sx={{ borderColor: C.border }}>
+                              <Stack direction="row" spacing={1} justifyContent="center">
+                                <TableActionButton toolTip='Xem chi tiết' onHandleOpenButton={() => handleOpenTypeProduct('view', product)} icon={<VisibilityOutlined fontSize="small" />} />
+                                <TableActionButton toolTip='Chỉnh sửa' onHandleOpenButton={() => handleOpenTypeProduct('edit', product)} icon={<EditOutlined fontSize="small" />} />
+                                <TableActionButton toolTip='Xóa' onHandleOpenButton={() => handleOpenTypeProduct('delete', product)} icon={<DeleteOutline fontSize="small" />} />
+                              </Stack>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </Box>
+
+                {/* Footer phân trang */}
+                <Stack
+                  direction={{ xs: 'column', sm: 'row' }}
+                  alignItems="center"
+                  justifyContent="space-between"
+                  spacing={2}
+                  sx={{ pt: 3 }}
+                >
+                  <Typography sx={{ color: C.textMuted, fontSize: 14 }}>
+                    {total === 0
+                      ? 'Hiển thị 0 của 0 sản phẩm'
+                      : `Hiển thị ${(page - 1) * rowsPerPage + 1} - ${Math.min(page * rowsPerPage, total)} của ${total} sản phẩm`
+                    }
+                  </Typography>
+                  <CustomPagination
+                    page={page}
+                    count={total}
+                    rowsPerPage={rowsPerPage}
+                    onPageChange={handlePageChange}
+                  />
+                </Stack>
+              </Box>
+            </>
+          )}
 
 
 
-      </Box>
+        </Box>
+      )}
+      {/* ---------------- Quản lý danh mục ---------------- */}
+      {openCategory && (
+        <Categories
+          onClose={handleCloseCategory}
+        />
+      )}
       {/* ---------------- Thêm sản phẩm ---------------- */}
       {typeProduct.open && typeProduct.type === 'add' && (
         <AddProduct
