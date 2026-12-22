@@ -1,6 +1,6 @@
 import { C } from "@/constants/colors";
 import { IExchangeOrder } from "@/types/order";
-import { Avatar, Box, Chip, Divider, Stack, Typography } from "@mui/material";
+import { Avatar, Box, Chip, Divider, Paper, Stack, Typography } from "@mui/material";
 import { ReactNode } from "react";
 import avatar1 from '@/assets/images/users/avatar-1.png';
 import DateTime from "@/utils/DateTime";
@@ -59,7 +59,13 @@ const CardExchangeOrder = (props: CardExchangeOrderProps) => {
                 <ItemStack label="Ngày giao dự kiến" title={DateTime.FormatDate(exchangeOrder.deliveryDate)}/>
                 <ItemStack label="Gửi lúc" title={DateTime.Format(exchangeOrder.createdAt)}/>
             </Stack>
-            <Divider sx={{ border: `1px solid ${C.border}`}}/>
+            <Divider sx={{ mb: 1, border: `1px solid ${C.border}`}}/>
+                {exchangeOrder.isRejected && (
+                  <Paper sx={{ display: 'flex', flexDirection: 'row', border: `1px solid ${C.red}`, bgcolor: C.bgMuted, gap: 1, p: 1.5 }}>
+                    <Typography sx={{ color: C.textMuted, fontSize: 14 }} noWrap>Lý do từ chối: </Typography>
+                    <Typography sx={{ color: C.text, fontSize: 14 }} noWrap>{exchangeOrder.reasonRejected}</Typography>
+                  </Paper>
+                )}
             <Stack direction="row" spacing={1.5} sx={{ mt: 'auto', pt: 2 }}>
                 {children}
             </Stack>

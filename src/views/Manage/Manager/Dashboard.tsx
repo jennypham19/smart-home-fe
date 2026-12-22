@@ -218,7 +218,9 @@ const DashboardManager= () => {
       total: { approved: 0, rejected: 0, all: 0 }
     })
     const [loading, setLoading] = useState(false);
-    const [orderId, setOrderId] = useState<string>('')
+    const [orderId, setOrderId] = useState<string>('');
+    const [rejectExchangeOrder, setRejectExchangeOrder] = useState<{ open: boolean, order: IExchangeOrder | null }>({ open: false, order: null });
+
 
     const fetchDashboardData = useCallback(async () => {
         setLoading(true)
@@ -342,14 +344,14 @@ const DashboardManager= () => {
     }
   
     // Đơn giao nhận
-    const handleExchangeOrder = (type: string, orderId: string) => {
-        if(!orderId) return;
+    const handleExchangeOrder = (type: string, order: IExchangeOrder) => {
+        if(!order) return;
         switch (type) {
             case 'gui-duyet':
-                handleApprovedExchangeOrderByManager(orderId)
+                handleApprovedExchangeOrderByManager(order.id)
                 break;
         
-            default:
+            case 'tu-choi':
                 break;
         }
     }
@@ -510,6 +512,7 @@ const DashboardManager= () => {
                       </Stack>
                       <Stack direction='row' spacing={1}>
                         <Button
+                          onClick={() => handleExchangeOrder('tu-choi', exchangeOrder)}
                           variant="outlined"
                           sx={{
                             textTransform: 'none',
@@ -524,7 +527,7 @@ const DashboardManager= () => {
                           Từ chối
                         </Button>
                         <Button
-                          onClick={() => handleExchangeOrder('gui-duyet', exchangeOrder.id )}
+                          onClick={() => handleExchangeOrder('gui-duyet', exchangeOrder)}
                           sx={{
                             textTransform: 'none',
                             fontWeight: 600,
