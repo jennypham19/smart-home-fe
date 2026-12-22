@@ -3,14 +3,23 @@ import IconButton from "@/components/IconButton/IconButton";
 import InputSelect from "@/components/InputSelect";
 import InputText from "@/components/InputText";
 import { C } from "@/constants/colors";
+import useNotification from "@/hooks/useNotification";
+import { createCategory } from "@/services/product-service";
+import { CategoryPayload } from "@/types/product";
 import {
     Add,
     CameraOutdoor,
     Category,
     Check,
     Close,
+    HomeMax,
+    Hub,
+    Kitchen,
+    Lightbulb,
     Lock,
     NewReleases,
+    Power,
+    Security,
     SensorsOutlined,
     SettingsBackupRestore,
     Widgets,
@@ -28,29 +37,44 @@ interface AddCategoriesProps {
 const LABEL_COLORS = ["#2E8BF6", "#22C55E", "#F59E0B", "#EF4444", "#A855F7", "#14B8A6"];
 
 // Danh mục hiện có (tránh tạo trùng)
-const EXISTING_CATEGORIES = ["Phụ kiện", "Thiết bị điện tử", "Cảm biến", "Camera an ninh", "Khóa thông minh"];
+const EXISTING_CATEGORIES = [
+    "Thiết bị nhà thông minh", 
+    "Thiết bị an ninh và giám sát", 
+    "Thiết bị chiếu sáng thông minh", 
+    "Thiết bị điện và nguồn điện thông minh", 
+    "Thiết bị cảm biến và môi trường",
+    "Thiết bị gia dụng thông minh",
+    "Phụ kiện và thiết bị kết nối"
+];
 
 interface FormDataCategory {
     name: string;
-    parent: string;
+    parentId: string | null;
     color: string;
-    icon: string;
-    description: string;
+    icon: string | null;
+    description: string | null;
+}
+
+type FormErrors = {
+    [K in keyof FormDataCategory]?: string
 }
 
 const AddCategories = (props: AddCategoriesProps) => {
     const { open, onClose } = props;
-
+    const notify = useNotification();
     const [formData, setFormData] = useState<FormDataCategory>({
         name: "",
-        parent: "root",
-        color: LABEL_COLORS[1], // mặc định xanh lá như ảnh
+        parentId: 'root',
+        color: LABEL_COLORS[0], // mặc định xanh lá như ảnh
         icon: "",
         description: "",
     });
+    const [errors, setErrors] = useState<FormErrors>({});
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     const reset = () => {
-        setFormData({ name: "", parent: "root", color: LABEL_COLORS[1], icon: "", description: "" });
+        setFormData({ name: "", parentId: 'root', color: LABEL_COLORS[0], icon: null, description: null });
+        setErrors({})
     };
 
     const handleClose = () => {
@@ -60,12 +84,45 @@ const AddCategories = (props: AddCategoriesProps) => {
 
     const handleInputChange = (name: string, value: any) => {
         setFormData((prev) => ({ ...prev, [name]: value }));
+        if(errors[name as keyof typeof errors]){
+            setErrors(prev => ({ ...prev, [name]: undefined }))
+        }
     };
 
-    const handleSubmit = () => {
-        console.log("data: ", formData);
-        
-        // TODO: gọi API tạo danh mục
+    const validateForm = () : boolean => {
+        const newErrors: FormErrors = {};
+        if(!formData.name) newErrors.name = "Vui lòng nhập tên danh mục";
+        setErrors(newErrors);
+        return Object.keys(newErrors).length === 0
+    }
+
+    const handleSubmit = async() => {
+        if(!validateForm()){
+            return
+        }
+        setIsSubmitting(true);
+        try {
+            const payload: CategoryPayload = {
+                color: formData.color,
+                description: formData.description ? formData.description : null,
+                icon: formData.icon,
+                name: formData.name,
+                parentId: formData.parentId === "root" ? null : formData.parentId
+            }
+            const res = await createCategory(payload);
+            notify({
+                message: res.message,
+                severity: 'success'
+            })
+            handleClose();
+        } catch (error: any) {
+            notify({
+                message: error.message,
+                severity: 'error'
+            })
+        } finally {
+            setIsSubmitting(false)
+        }
     };
 
     return (
@@ -119,6 +176,8 @@ const AddCategories = (props: AddCategoriesProps) => {
                         onChange={handleInputChange}
                         margin="dense"
                         placeholder="Nhập tên danh mục"
+                        error={!!errors.name}
+                        helperText={errors.name}
                     />
                 </Grid>
 
@@ -127,13 +186,13 @@ const AddCategories = (props: AddCategoriesProps) => {
                     <Typography sx={{ fontSize: 15, color: "#fff", mb: 0.5 }}>Danh mục cha</Typography>
                     <InputSelect
                         label=""
-                        name="parent"
-                        value={formData.parent}
+                        name="parentId"
+                        value={formData.parentId}
                         onChange={handleInputChange}
                         margin="dense"
                         placeholder="Chọn danh mục cha"
                         options={[
-                            { label: "Không có (danh mục gốc)", value: "root" },
+                            { label: "Không có (danh mục gốc)", value: 'root' },
                             ...EXISTING_CATEGORIES.map((c) => ({ label: c, value: c })),
                         ]}
                         transformOptions={(data) => data.map((item) => ({ label: item.label, value: item.value }))}
@@ -181,11 +240,13 @@ const AddCategories = (props: AddCategoriesProps) => {
                         margin="dense"
                         placeholder="Chọn biểu tượng"
                         options={[
-                            { label: "Thiết bị", value: "widgets", icon: <Widgets fontSize="small" /> },
-                            { label: "Danh mục", value: "category", icon: <Category fontSize="small" /> },
-                            { label: "Cảm biến", value: "sensor", icon: <SensorsOutlined fontSize="small" /> },
-                            { label: "Camera", value: "camera", icon: <CameraOutdoor fontSize="small" /> },
-                            { label: "Khóa", value: "lock", icon: <Lock fontSize="small" /> },
+                            { label: "Nhà thông minh", value: "HomeMax", icon: <HomeMax fontSize="small" /> },
+                            { label: "An ninh và giám sát", value: "Security", icon: <Security fontSize="small" /> },
+                            { label: "Điện và nguồn điện thông minh", value: "Power", icon: <Power fontSize="small" /> },
+                            { label: "Chiếu sáng thông minh", value: "Lightbulb", icon: <Lightbulb fontSize="small" /> },
+                            { label: "Cảm biến và môi trường", value: "SensorsOutlined", icon: <SensorsOutlined fontSize="small" /> },
+                            { label: "Gia dụng thông minh", value: "Kitchen", icon: <Kitchen fontSize="small" /> },
+                            { label: "Phụ kiện và thiết bị kết nối", value: "Hub", icon: <Hub fontSize="small" /> },
                         ]}
                         transformOptions={(data) =>
                             data.map((item) => ({ label: item.label, value: item.value, icon: item.icon }))

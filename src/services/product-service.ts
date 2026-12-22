@@ -1,7 +1,7 @@
 import type { HttpResponse } from '@/types/common';
 import HttpClient from '@/utils/HttpClient';
 import { GetParams, PaginatedResponse } from './base-service';
-import { IProduct, ProductPayload } from '@/types/product';
+import { CategoryPayload, IProduct, ProductPayload } from '@/types/product';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api'; 
 const prefix = `${API_BASE_URL}/api/products`;
@@ -46,4 +46,9 @@ export const getAllProduct = async() => {
 // Xóa sản phẩm
 export const deleteProduct = async(id: string) => {
   return HttpClient.delete(`${prefix}/product-deleted/${id}`)
+}
+
+// Tạo thông tin danh mục
+export const createCategory = async(payload: CategoryPayload) => {
+  return HttpClient.post(`${prefix}/category-created`, payload)
 }
