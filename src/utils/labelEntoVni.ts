@@ -63,6 +63,7 @@ export const getExchangeOrderStatusColor = (status: string | null) => {
   switch (status) {
     case ExchangeOrderStatus.CANCELLED:
     case ExchangeOrderStatus.DELIVERY_FAILED:
+    case ExchangeOrderStatus.MANAGER_REJECTED:
       return { color: 'error' as const };
 
     case ExchangeOrderStatus.PENDING_APPROVAL:

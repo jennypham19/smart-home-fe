@@ -7,6 +7,14 @@ export interface ProductPayload{
     status: string
 }
 
+export interface CategoryPayload {
+    name: string,
+    parentId: string | null,
+    color: string,
+    icon: string | null,
+    description: string | null
+}
+
 export interface IProduct{
     id: string,
     skuCode: string,

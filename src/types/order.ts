@@ -95,8 +95,22 @@ export interface IExchangeOrder{
     id: string,
     deliveryOrderCode: string,
     deliveryOrderName: string,
+    isRejected: boolean,
+    reasonRejected: string,
+    rejectedDate: string | null,
     order: IOrder,
-    assignedTo: string,
+    createdBy: {
+        fullName: string,
+        role: string
+    },
+    approvedBy: {
+        fullName: string,
+        role: string
+    },
+    assignedTo: {
+        fullName: string,
+        role: string
+    },
     deliveryPerson: {
         id: string,
         fullName: string,

@@ -240,7 +240,7 @@ const ProductionOrder = () => {
       if (msg?.event === "orders:updated" && msg.data) {
         // Giữ nguyên bộ lọc đang áp dụng (searchTerm) khi refetch realtime,
         // nếu không list sẽ bị ghi đè bằng toàn bộ bản ghi.
-        profile && fetchData(profile?.id, page, rowsPerPage, searchTerm, status)
+        profile && fetchData(profile?.id, page, rowsPerPage)
         // setListData(msg.data.data as IOrder[])
       }
       // event 'connected' và các event khác: bỏ qua
