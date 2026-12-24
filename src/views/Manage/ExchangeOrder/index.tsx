@@ -432,7 +432,7 @@ const ExchangeOrder = () => {
                   <TableCell align="center" sx={{ borderColor: C.border }}>
                     <Stack direction="row" spacing={1} justifyContent="center">
                       <TableActionButton toolTip='Xem chi tiết' onHandleOpenButton={() => handleOpenExchangeOrder('view', row)} icon={<VisibilityOutlined fontSize="small" />} />
-                      {row.deliveryStatus !== ExchangeOrderStatus.PENDING_APPROVAL || row.deliveryStatus !== ExchangeOrderStatus.MANAGER_REJECTED && (
+                      {(row.deliveryStatus !== ExchangeOrderStatus.PENDING_APPROVAL || row.deliveryStatus !== ExchangeOrderStatus.MANAGER_REJECTED) && (
                         <TableActionButton toolTip='Xem trạng thái giao hàng' onHandleOpenButton={() => handleOpenExchangeOrder('status', row)} icon={<LocalShippingOutlined fontSize="small" />} />
                       )}
                       {(row.deliveryStatus === ExchangeOrderStatus.PENDING_APPROVAL || row.deliveryStatus === ExchangeOrderStatus.MANAGER_REJECTED) && (
