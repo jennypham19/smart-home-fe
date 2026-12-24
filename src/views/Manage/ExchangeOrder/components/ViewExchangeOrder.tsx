@@ -1,9 +1,10 @@
 import DialogComponent from "@/components/DialogComponent";
 import { C } from "@/constants/colors";
+import { ExchangeOrderStatus } from "@/constants/status";
 import { IExchangeOrder } from "@/types/order";
 import DateTime from "@/utils/DateTime";
 import { getExchangeOrderStatusColor, getExchangeOrderStatusLabel } from "@/utils/labelEntoVni";
-import { CheckCircle, LocalShipping, Person, SettingsBackupRestore, ShoppingBasket } from "@mui/icons-material";
+import { CheckCircle, LocalShipping, Person, ReportGmailerrorredOutlined, SettingsBackupRestore, ShoppingBasket } from "@mui/icons-material";
 import { Box, Button, Chip, Paper, Stack, Typography } from "@mui/material";
 import Grid from "@mui/material/Grid2";
 
@@ -61,6 +62,15 @@ const ViewExchangeOrder: React.FC<ViewExchangeOrderProps> = ({ open, exchangeOrd
                             </Grid>
                         </Grid>
                     </Paper>
+                </Grid>
+                <Grid size={12}>
+                {exchangeOrder.isRejected && (
+                  <Paper sx={{ display: 'flex', flexDirection: 'row', border: `1px solid ${C.red}`, bgcolor: C.bgMuted, gap: 1, p: 1.5 }}>
+                    <ReportGmailerrorredOutlined color="error" fontSize="small"/>
+                    <Typography sx={{ color: C.textMuted, fontSize: 14 }} noWrap>Lý do từ chối: </Typography>
+                    <Typography sx={{ color: C.text, fontSize: 14 }} noWrap>{exchangeOrder.reasonRejected}</Typography>
+                  </Paper>
+                )}
                 </Grid>
 
                 {/* ------------------- Thông tin người giao + Thông tin người nhận ---------------- */}

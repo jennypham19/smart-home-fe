@@ -20,12 +20,13 @@ import {
     Typography,
 } from "@mui/material";
 import Grid from "@mui/material/Grid2";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import SearchTextBox from "../../components/SearchTextBox";
 import TableActionButton from "../../components/TableActionButton";
 import CardExchangeOrder from "./components/CardExchangeOrder";
 import IconButton from "@/components/IconButton/IconButton";
 import ViewExchangeOrder from "../../ExchangeOrder/components/ViewExchangeOrder";
+import StatusExchangeOrder from "../../ExchangeOrder/components/StatusExchangeOrder";
 
 interface ListAllExchangeOrderProps {
     onBack: () => void;
@@ -100,18 +101,18 @@ const ListAllExchangeOrder = (props: ListAllExchangeOrderProps) => {
         6
     );
 
-    // Đổi bộ lọc -> refetch theo status, về trang 1 (bỏ qua lần mount đầu để tránh gọi 2 lần)
-    const didMount = useRef(false);
-    useEffect(() => {
-        statusRef.current = STATUS_PARAM[activeFilter];
-        if (!didMount.current) {
-            didMount.current = true;
-            return;
+    // Đổi bộ lọc: cập nhật status rồi refetch NGAY trong handler (không dùng effect
+    // để tránh bị StrictMode gọi 2 lần). Lúc mount chỉ còn hook tự fetch.
+    const handleFilter = (key: FilterKey) => {
+        if (key === activeFilter) return;
+        statusRef.current = STATUS_PARAM[key];
+        setActiveFilter(key);
+        if (page !== 1) {
+            setPage(1);
+        } else {
+            fetchData(1, rowsPerPage, searchTerm);
         }
-        setPage(1);
-        fetchData(1, rowsPerPage, searchTerm);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [activeFilter]);
+    };
 
     // Cập nhật số đếm cho chip theo bộ lọc đang xem
     useEffect(() => {
@@ -129,6 +130,15 @@ const ListAllExchangeOrder = (props: ListAllExchangeOrderProps) => {
         { key: "rejected", label: "Bị từ chối" },
     ];
 
+    // Lấy order "sống" từ list theo id để dialog cập nhật realtime theo websocket
+    // Khi list bị thay đổi bởi ws, order này đổi theo -> deliveryStatus trong dialog tự cập nhật.
+    // Nếu order không còn trong list (bị lọc ra) thì fallback về snapshot đang giữ
+    const liveExchangeOrder = useMemo(() => {
+        if(!selected) return null;
+        return(
+            listData.find((o) => o.id === selected.id) || selected
+        )
+    }, [listData, selected])
     return (
         <Box>
             <NavigateBack onBack={onBack} title="Duyệt đơn giao nhận" />
@@ -205,7 +215,7 @@ const ListAllExchangeOrder = (props: ListAllExchangeOrderProps) => {
                     return (
                         <Button
                             key={f.key}
-                            onClick={() => setActiveFilter(f.key)}
+                            onClick={() => handleFilter(f.key)}
                             sx={{
                                 textTransform: "none",
                                 fontWeight: 600,
@@ -311,18 +321,30 @@ const ListAllExchangeOrder = (props: ListAllExchangeOrderProps) => {
             {viewMode === "card" && (
                 <Grid container spacing={{ xs: 2, md: 3 }}>
                     {listData.map((order) => (
-                        <Grid key={order.id} size={{ xs: 12, sm: 6, lg: 4 }}>
+                        <Grid key={order.id} size={{ xs: 12, sm: 6, md: 4 }}>
                             <CardExchangeOrder exchangeOrder={order}>
                                 <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ width: "100%" }}>
                                     <StatusChip status={order.deliveryStatus} />
-                                    <IconButton
-                                        tooltip="Xem chi tiết"
-                                        handleFunt={() => handleOpenView(order)}
-                                        icon={<Visibility sx={{ color: C.text }} />}
-                                        border={`1px solid ${C.border}`}
-                                        width={36}
-                                        height={36}
-                                    />
+                                    <Stack>
+                                        <IconButton
+                                            tooltip="Xem chi tiết"
+                                            handleFunt={() => handleOpenView(order)}
+                                            icon={<Visibility sx={{ color: C.text }} />}
+                                            border={`1px solid ${C.border}`}
+                                            width={36}
+                                            height={36}
+                                        />
+                                        {order.deliveryStatus !== ExchangeOrderStatus.MANAGER_REJECTED && (
+                                            <IconButton
+                                                tooltip="Xem trạng thái giao hàng"
+                                                handleFunt={() => { setOpenStatusOrder(true); setSelected(order) }}
+                                                icon={<LocalShipping sx={{ color: C.text }}/>}
+                                                border={`1px solid ${C.border}`}
+                                                width={36}
+                                                height={36}
+                                            />
+                                        )}
+                                    </Stack>
                                 </Stack>
                             </CardExchangeOrder>
                         </Grid>
@@ -353,6 +375,13 @@ const ListAllExchangeOrder = (props: ListAllExchangeOrderProps) => {
 
             {openView && selected && (
                 <ViewExchangeOrder open={openView} exchangeOrder={selected} onClose={() => setOpenView(false)} />
+            )}
+            {openStatusOrder && liveExchangeOrder && (
+                <StatusExchangeOrder
+                    open={openStatusOrder}
+                    exchangeOrder={liveExchangeOrder}
+                    onClose={() => { setOpenStatusOrder(false)}}
+                />
             )}
         </Box>
     );

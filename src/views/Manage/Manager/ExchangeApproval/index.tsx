@@ -1,7 +1,7 @@
 import { C } from "@/constants/colors";
 import { useFetchData } from "@/hooks/useFetchData";
 import { approvedExchangeOrderByManager, getExchangeOrdersWithStatus, getListExchangeOrderWithPendingApproval, rejectedByManager } from "@/services/order-service";
-import { IExchangeOrder } from "@/types/order";
+import { ApprovedPayload, IExchangeOrder, RejectedPayload } from "@/types/order";
 import { Backdrop, Box, Button, Chip, Stack, Typography } from "@mui/material";
 import SectionHeader from "../../components/SectionHeader";
 import Grid from "@mui/material/Grid2"
@@ -77,10 +77,12 @@ const ExchangeApproval = () => {
         setLoading(true);
         try {
             const status = 'manager_approved'
+            const approvedStatus = 'approved';
             const userId = profile && profile.id
             if(!userId) return;
-            const payload: { status: string, approvedBy: string, approvedDate: Dayjs } = {
+            const payload: ApprovedPayload = {
                 status: status,
+                approvedStatus: approvedStatus,
                 approvedBy: userId,
                 approvedDate: dayjs()
             }
@@ -104,11 +106,13 @@ const ExchangeApproval = () => {
         setLoading(true)
         try {
         const status = 'manager_rejected'
+        const approvedStatus = 'rejected';
         const userId = profile && profile.id
         if(!userId) return;
-        const payload: { type: string, status: string, approvedBy: string, reasonRejected: string, rejectedDate: Dayjs } = {
+        const payload: RejectedPayload = {
             type: 'exchange-order',
             status,
+            approvedStatus: approvedStatus,
             approvedBy: userId,
             reasonRejected: reason,
             rejectedDate: dayjs()

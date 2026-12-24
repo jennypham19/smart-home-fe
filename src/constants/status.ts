@@ -43,6 +43,20 @@ export const CATEGORY_PRODUCT_STATUS_LABEL: { [key in CategoryProduct]: string }
   [CategoryProduct.ACCESSORY]: 'Phụ kiện'
 }
 
+export const ApprovedStatus = {
+  PENDING: 'pending',
+  APPROVED: 'approved',
+  REJECTED: 'rejected'
+}
+
+export type ApprovedStatus = typeof ApprovedStatus[keyof typeof ApprovedStatus];
+
+export const APPROVED_STATUS_LABEL: { [key in ApprovedStatus]: string } = {
+  [ApprovedStatus.PENDING]: 'Chờ duyệt',
+  [ApprovedStatus.APPROVED]: 'Đã duyệt',
+  [ApprovedStatus.REJECTED]: 'Bị từ chối'
+}
+
 export const OrderStatus = {
   PENDING_PRODUCTION: 'pending_production',
   IN_PRODUCTION: 'in_production',
