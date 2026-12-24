@@ -46,6 +46,22 @@ export interface BodyPayload{
     deliveryPerson: DeliveryPersonPayload,
     recipient: RecipientPayload
 }
+
+export interface ApprovedPayload {
+    status: string,
+    approvedStatus: string,
+    approvedBy: string,
+    approvedDate: Dayjs
+}
+
+export interface RejectedPayload {
+    type: string,
+    status: string,
+    approvedStatus: string,
+    approvedBy: string, 
+    reasonRejected: string, 
+    rejectedDate: Dayjs
+}
 // Output
 export interface IOrder{
     id: string,
@@ -77,6 +93,7 @@ export interface IOrder{
     note: string,
     cancelledReason: string,
     rejectedDate: string | null,
+    approvedStatus: string,
     createdAt?: string,
     updatedAt?: string,
     products: {
@@ -130,6 +147,7 @@ export interface IExchangeOrder{
     shippingFee: string,
     shippingCarrier: string,
     address: string,
+    approvedStatus: string,
     createdAt: string,
     updatedAt: string
     

@@ -1,5 +1,5 @@
 import { COLORS } from "@/constants/colors";
-import { CATEGORY_PRODUCT_STATUS_LABEL, CategoryProduct, EXCHANGE_ORDER_STATUS_LABEL, ExchangeOrderStatus, ORDER_STATUS_LABEL, OrderStatus, PRODUCT_STATUS_LABELS, ProductStatus, ROLE_LABELS, RoleUser } from "@/constants/status";
+import { APPROVED_STATUS_LABEL, ApprovedStatus, CATEGORY_PRODUCT_STATUS_LABEL, CategoryProduct, EXCHANGE_ORDER_STATUS_LABEL, ExchangeOrderStatus, ORDER_STATUS_LABEL, OrderStatus, PRODUCT_STATUS_LABELS, ProductStatus, ROLE_LABELS, RoleUser } from "@/constants/status";
 
 export const getRoleLabel = (role: RoleUser | null | undefined) : string => {
     if(!role) return "Chưa xác định";
@@ -26,6 +26,22 @@ export const getStatusProductColor = (status: string | null) => {
 export const getCategoryProductLabel = (category: CategoryProduct | null | undefined) : string => {
     if(!category) return 'Chưa xác địnhh';
     return CATEGORY_PRODUCT_STATUS_LABEL[category] || category
+}
+
+export const getApprovedStatusLabel = (approvedStatus: ApprovedStatus | null | undefined) : string => {
+  if(!approvedStatus) return 'Chưa xác định';
+  return APPROVED_STATUS_LABEL[approvedStatus] || approvedStatus;
+}
+
+export const getApprovedStatusColor = (approvedStatus: string | null) => {
+  switch (approvedStatus) {
+    case ApprovedStatus.APPROVED:
+      return { color: 'success' as const}
+    case ApprovedStatus.REJECTED:
+      return { color: 'error' as const }
+    default:
+      return { color: 'warning' as const };
+  }
 }
 
 export const getOrderStatusLabel = (status: OrderStatus | null | undefined) : string => {

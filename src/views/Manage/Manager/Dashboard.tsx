@@ -1,9 +1,9 @@
 import { C, soft } from "@/constants/colors";
 import useNotification from "@/hooks/useNotification";
-import { approvedByManager, approvedExchangeOrderByManager, getOrdersWithStatusForDashboard, getOrdersWithStatusPendingManagerApproval, getTotalOrdersAndExchangeOrdersForDashboard } from "@/services/order-service";
-import { IExchangeOrder, IOrder } from "@/types/order";
+import { approvedByManager, approvedExchangeOrderByManager, getOrdersWithStatusForDashboard, getOrdersWithStatusPendingManagerApproval, getTotalOrdersAndExchangeOrdersForDashboard, rejectedByManager } from "@/services/order-service";
+import { ApprovedPayload, IExchangeOrder, IOrder, RejectedPayload } from "@/types/order";
 import { ArrowForward, BarChart, Cancel, CheckCircle, CheckCircleOutline, HighlightOff, Inventory2Outlined, LocalShippingOutlined, NearMeOutlined, PendingActions, WidgetsOutlined } from "@mui/icons-material";
-import { Avatar, Badge, Box, Button, Divider, LinearProgress, Stack, Typography } from "@mui/material"
+import { Avatar, Badge, Box, Button, Chip, Divider, LinearProgress, Stack, Typography } from "@mui/material"
 import { ReactNode, useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import avatar1 from '@/assets/images/users/avatar-1.png';
@@ -17,6 +17,8 @@ import CardDataDashboard, { SeeAll } from "../ApplicationEmployee/components/Car
 import IconButton from "@/components/IconButton/IconButton";
 import { ITotalOrderForDashboard } from "@/types/dashboard";
 import useWebSocket from "@/hooks/useWebSocket";
+import DialogRejectedOrder from "./components/DialogRejectedOrder";
+import { getExchangeOrderStatusColor, getExchangeOrderStatusLabel, getOrderStatusColor, getOrderStatusLabel } from "@/utils/labelEntoVni";
 
 /* ------------------------------------------------------------------ */
 /* Sub-components                                                      */
@@ -220,7 +222,7 @@ const DashboardManager= () => {
     const [loading, setLoading] = useState(false);
     const [orderId, setOrderId] = useState<string>('');
     const [rejectExchangeOrder, setRejectExchangeOrder] = useState<{ open: boolean, order: IExchangeOrder | null }>({ open: false, order: null });
-
+    const [rejectProductionOrder, setRejectProductionOrder] = useState<{ open: boolean, order: IOrder | null }>({ open: false, order: null });
 
     const fetchDashboardData = useCallback(async () => {
         setLoading(true)
@@ -305,14 +307,14 @@ const DashboardManager= () => {
   ];
 
   // Đơn sản xuất
-    const onHandlePrimaryButton = (type: string, orderId: string) => {
-        if(!orderId) return;
+    const onHandlePrimaryButton = (type: string, order: IOrder) => {
+        if(!order) return;
         switch (type) {
             case 'gui-duyet':
-                handleApprovedByManager(orderId)
+                handleApprovedByManager(order.id)
                 break;
-        
-            default:
+            case 'tu-choi':
+                setRejectProductionOrder({ open: true, order: order })
                 break;
         }
     }
@@ -321,10 +323,12 @@ const DashboardManager= () => {
         setLoading(true);
         try {
           const status = 'manager_approved'
+          const approvedStatus = 'approved';
           const userId = profile && profile.id
           if(!userId) return;
-          const payload: { status: string, approvedBy: string, approvedDate: Dayjs} = {
+          const payload: ApprovedPayload = {
             status: status,
+            approvedStatus: approvedStatus,
             approvedBy: userId,
             approvedDate: dayjs()
           }
@@ -342,6 +346,37 @@ const DashboardManager= () => {
         setLoading(false)
         }
     }
+
+    const handleRejectProductionOrder = async(reason: string) => {
+      setLoading(true)
+      try {
+        const status = 'manager_rejected'
+        const approvedStatus = 'rejected';
+        const userId = profile && profile.id
+        if(!userId) return;
+        const payload: RejectedPayload = {
+            type: 'exchange-order',
+            status,
+            approvedStatus: approvedStatus,
+            approvedBy: userId,
+            reasonRejected: reason,
+            rejectedDate: dayjs()
+        }
+        const res = rejectProductionOrder.order && await rejectedByManager(rejectProductionOrder.order.id, payload)
+        notify({
+          message: res.message,
+          severity: 'success'
+        })
+        setRejectProductionOrder({ open: false, order: null })
+      } catch (error: any) {
+        notify({
+          message: error.message,
+          severity: 'error'
+        })
+      } finally {
+        setLoading(false)
+      }
+    }
   
     // Đơn giao nhận
     const handleExchangeOrder = (type: string, order: IExchangeOrder) => {
@@ -350,8 +385,8 @@ const DashboardManager= () => {
             case 'gui-duyet':
                 handleApprovedExchangeOrderByManager(order.id)
                 break;
-        
             case 'tu-choi':
+                setRejectExchangeOrder({ open: true, order: order })
                 break;
         }
     }
@@ -360,10 +395,12 @@ const DashboardManager= () => {
         setLoading(true);
         try {
             const status = 'manager_approved'
+            const approvedStatus = 'approved';
             const userId = profile && profile.id
             if(!userId) return;
-            const payload: { status: string, approvedBy: string, approvedDate: Dayjs} = {
+            const payload: ApprovedPayload = {
                 status: status,
+                approvedStatus: approvedStatus,
                 approvedBy: userId,
                 approvedDate: dayjs()
             }
@@ -380,6 +417,37 @@ const DashboardManager= () => {
         } finally {
             setLoading(false)
         }
+    }
+
+    const handleRejectExchangeOrder = async(reason: string) => {
+      setLoading(true)
+      try {
+        const status = 'manager_rejected'
+        const approvedStatus = 'rejected';
+        const userId = profile && profile.id
+        if(!userId) return;
+        const payload: RejectedPayload = {
+            type: 'exchange-order',
+            status,
+            approvedStatus: approvedStatus,
+            approvedBy: userId,
+            reasonRejected: reason,
+            rejectedDate: dayjs()
+        }
+        const res = rejectExchangeOrder.order && await rejectedByManager(rejectExchangeOrder.order.id, payload)
+        notify({
+            message: res.message,
+            severity: 'success'
+        })
+        setRejectExchangeOrder({ open: false, order: null })
+      } catch (error: any) {
+        notify({
+            message: error.message,
+            severity: 'error'
+        })
+      } finally {
+        setLoading(false)
+      }
     }
     return(
         <Box
@@ -454,6 +522,7 @@ const DashboardManager= () => {
                       </Stack>
                       <Stack direction='row' spacing={1}>
                         <Button
+                          onClick={() => onHandlePrimaryButton('tu-choi', order )}
                           variant="outlined"
                           sx={{
                             textTransform: 'none',
@@ -468,7 +537,7 @@ const DashboardManager= () => {
                           Từ chối
                         </Button>
                         <Button
-                          onClick={() => onHandlePrimaryButton('gui-duyet', order.id )}
+                          onClick={() => onHandlePrimaryButton('gui-duyet', order )}
                           sx={{
                             textTransform: 'none',
                             fontWeight: 600,
@@ -550,6 +619,86 @@ const DashboardManager= () => {
               </CardDataDashboard>
             </Grid>
           </Grid>
+
+          {/* Lý do từ chối đơn sản xuất */}
+          {rejectProductionOrder.open && rejectProductionOrder.order && (
+            <DialogRejectedOrder
+              open={rejectProductionOrder.open}
+              onClose={() => { setRejectProductionOrder({ open: false, order: null })}}
+              onReject={handleRejectProductionOrder}
+            >
+              <Typography sx={{ color: C.textMuted, fontSize: 14 }}>
+                Nhân viên sale sẽ nhận được thông báo kèm lý do. Đơn chuyển sang mục Đơn hàng đã duyệt với trạng thái Bị từ chối.
+              </Typography>
+              <Box bgcolor={C.bgMuted} border={`1px solid ${C.border}`} p={2} borderRadius={2}>
+                <Grid container spacing={2}>
+                  <Grid size={{ xs: 12, md: 6 }}>
+                    <Typography sx={{ color: C.textMuted, fontSize: 15}}>Mã đơn</Typography>
+                    <Typography sx={{ color: C.text, fontSize: 16}}>{rejectProductionOrder.order.code}</Typography>
+                  </Grid>
+                  <Grid size={{ xs: 12, md: 6 }}>
+                    <Typography sx={{ color: C.textMuted, fontSize: 15}}>Tên đơn hàng</Typography>
+                    <Typography sx={{ color: C.text, fontSize: 16}}>{rejectProductionOrder.order.name}</Typography>
+                  </Grid>
+                  <Grid size={{ xs: 12, md: 6 }}>
+                    <Typography sx={{ color: C.textMuted, fontSize: 15}}>Người tạo</Typography>
+                    <Typography sx={{ color: C.text, fontSize: 16}}>{rejectProductionOrder.order.createdBy.fullName}</Typography>
+                  </Grid>
+                  <Grid size={{ xs: 12, md: 6 }}>
+                    <Typography sx={{ color: C.textMuted, fontSize: 15}}>Trạng thái</Typography>
+                    <Chip
+                      label={getOrderStatusLabel(rejectProductionOrder.order.status)}
+                      color={getOrderStatusColor(rejectProductionOrder.order.status).color}
+                    />
+                  </Grid>
+                  <Grid size={12}>
+                    <Typography sx={{ color: C.textMuted, fontSize: 15}}>Số lượng sản phẩm</Typography>
+                    <Typography sx={{ color: C.text, fontSize: 16}}>{rejectProductionOrder.order.productQuantity}</Typography>
+                  </Grid>
+                </Grid>
+              </Box>
+            </DialogRejectedOrder>
+          )}
+
+          {/* Lý do từ chối đơn giao nhận */}
+            {rejectExchangeOrder.open && rejectExchangeOrder.order && (
+                <DialogRejectedOrder
+                    open={rejectExchangeOrder.open}
+                    onClose={() => { setRejectExchangeOrder({ open: false, order: null })}}
+                    onReject={handleRejectExchangeOrder}
+                >
+                    <Typography sx={{ color: C.textMuted, fontSize: 14 }}>
+                        Nhân viên sale sẽ nhận được thông báo kèm lý do và có thể chỉnh sửa lại đơn giao nhận. Đơn chuyển sang mục Đơn hàng đã duyệt với trạng thái Bị từ chối.
+                    </Typography>
+                    <Box bgcolor={C.bgMuted} border={`1px solid ${C.border}`} p={2} borderRadius={2}>
+                        <Grid container spacing={2}>
+                        <Grid size={{ xs: 12, md: 6 }}>
+                            <Typography sx={{ color: C.textMuted, fontSize: 15}}>Mã đơn giao nhận</Typography>
+                            <Typography sx={{ color: C.text, fontSize: 16}}>{rejectExchangeOrder.order.deliveryOrderCode}</Typography>
+                        </Grid>
+                        <Grid size={{ xs: 12, md: 6 }}>
+                            <Typography sx={{ color: C.textMuted, fontSize: 15}}>Người nhận</Typography>
+                            <Typography sx={{ color: C.text, fontSize: 16}}>{rejectExchangeOrder.order.recipient.fullName}</Typography>
+                        </Grid>
+                        <Grid size={{ xs: 12, md: 6 }}>
+                            <Typography sx={{ color: C.textMuted, fontSize: 15}}>Từ đơn sản xuất</Typography>
+                            <Typography sx={{ color: C.text, fontSize: 16}}>{rejectExchangeOrder.order.order.code}</Typography>
+                        </Grid>
+                        <Grid size={{ xs: 12, md: 6 }}>
+                            <Typography sx={{ color: C.textMuted, fontSize: 15}}>Trạng thái</Typography>
+                            <Chip
+                                label={getExchangeOrderStatusLabel(rejectExchangeOrder.order.deliveryStatus)}
+                                color={getExchangeOrderStatusColor(rejectExchangeOrder.order.deliveryStatus).color}
+                            />
+                        </Grid>
+                        <Grid size={12}>
+                            <Typography sx={{ color: C.textMuted, fontSize: 15}}>Đơn vị vận chuyển</Typography>
+                            <Typography sx={{ color: C.text, fontSize: 16}}>{rejectExchangeOrder.order.shippingCarrier}</Typography>
+                        </Grid>
+                        </Grid>
+                    </Box>
+                </DialogRejectedOrder>
+            )}
         </Box>
     )
 }

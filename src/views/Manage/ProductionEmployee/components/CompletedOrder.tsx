@@ -5,6 +5,7 @@ import {
   Box,
   Button,
   CircularProgress,
+  Paper,
   Stack,
   Typography,
 } from "@mui/material";
@@ -211,7 +212,7 @@ const CompletedOrder = (props: CompletedOrderProps) => {
           </Stack>
 
           {/* Danh sách sản phẩm */}
-          <Stack direction='column' spacing={1.25} sx={{ maxHeight: 320, overflowY: "auto", pr: 0.5 }}>
+          <Stack mb={1.5} direction='column' spacing={1.25} sx={{ maxHeight: 320, overflowY: "auto", pr: 0.5 }}>
             {products.map((p, idx) => (
               <Stack key={p.id} direction="row" alignItems="center" spacing={1.5}>
                 <Connector />
@@ -254,7 +255,12 @@ const CompletedOrder = (props: CompletedOrderProps) => {
               </Stack>
             ))}
           </Stack>
-
+          {order.isRejected && (
+            <Paper sx={{ display: 'flex', flexDirection: 'row', border: `1px solid ${C.red}`, bgcolor: C.bgMuted, gap: 1, p: 1.5 }}>
+              <Typography sx={{ color: C.textMuted, fontSize: 14 }} noWrap>Lý do từ chối: </Typography>
+              <Typography sx={{ color: C.text, fontSize: 14 }} noWrap>{order.reasonRejected}</Typography>
+            </Paper>
+          )}
           {/* Hành động */}
           <Stack direction="row" spacing={1.5} sx={{ mt: 3 }}>
             {/* <Button

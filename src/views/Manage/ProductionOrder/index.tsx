@@ -43,7 +43,7 @@ import AddProductionOrder from './components/AddProductionOrder';
 import { approvedByAppEmployee, archivedOrder, ArchivedProductionOrderPayload, cancelledOrSendApprovalProductionOrder, CancelledProductionOrderPayload, deleteOrderWithStatusPendingManagerApproval, getOrders, handleGenerateOrderCode } from '@/services/order-service';
 import { useFetchData } from '@/hooks/useFetchData';
 import { IOrder } from '@/types/order';
-import { getOrderStatusColor, getOrderStatusLabel } from '@/utils/labelEntoVni';
+import { getApprovedStatusColor, getApprovedStatusLabel, getOrderStatusColor, getOrderStatusLabel } from '@/utils/labelEntoVni';
 import useWebSocket from '@/hooks/useWebSocket';
 import useNotification from '@/hooks/useNotification';
 import Backdrop from '@/components/Backdrop';
@@ -485,7 +485,7 @@ const ProductionOrder = () => {
             <Table sx={{ minWidth: 820 }}>
               <TableHead>
                 <TableRow>
-                  {['Chọn', 'Mã đơn', 'Tên đơn hàng', 'Số lượng SP', 'Độ hoàn thiện', 'Trạng thái', 'Thao tác'].map(
+                  {['Mã đơn', 'Tên đơn hàng', 'Số lượng SP', 'Độ hoàn thiện', 'Trạng thái', 'Trạng thái duyệt', "Trạng thái chờ duyệt hủy", 'Đơn giao nhận', 'Thao tác'].map(
                     (h) => (
                       <TableCell
                         key={h}
@@ -506,14 +506,14 @@ const ProductionOrder = () => {
               <TableBody>
                 {listData.map((row) => (
                   <TableRow key={row.id} hover sx={{ '&:hover': { bgcolor: 'rgba(255,255,255,0.03)' } }}>
-                    <TableCell sx={{ borderColor: C.border }}>
+                    {/* <TableCell sx={{ borderColor: C.border }}>
                       <Checkbox
                         sx={{
                           color: C.textMuted,
                           '&.Mui-checked': { color: C.cyan },
                         }}
                       />
-                    </TableCell>
+                    </TableCell> */}
                     <TableCell sx={{ color: C.text, borderColor: C.border, whiteSpace: 'nowrap' }}>
                       {row.code}
                     </TableCell>
@@ -522,7 +522,7 @@ const ProductionOrder = () => {
                     </TableCell>
                     <TableCell sx={{ color: C.text, borderColor: C.border }}>{row.productQuantity}</TableCell>
                     <TableCell sx={{ color: C.text, borderColor: C.border }}>{row.process}%</TableCell>
-                    <TableCell sx={{ borderColor: C.border, display: 'flex', flexDirection: 'row', gap: 1 }}>
+                    <TableCell sx={{ borderColor: C.border }}>
                       <Chip
                         label={`${getOrderStatusLabel(row.status)}`}
                         color={getOrderStatusColor(row.status).color}
@@ -532,17 +532,43 @@ const ProductionOrder = () => {
                           borderRadius: 999,
                         }}
                       />
-                      {row.status === OrderStatus.MANAGER_APPROVED && row.cancelledReason && (
+                    </TableCell>
+                    <TableCell sx={{ borderColor: C.border }}>
                       <Chip
-                        label="Chờ duyệt hủy đơn do khách yêu cầu"
-                        color="warning"
+                        label={getApprovedStatusLabel(row.approvedStatus)}
+                        color={getApprovedStatusColor(row.approvedStatus).color}
                         size="small"
                         sx={{
                           fontWeight: 600,
                           borderRadius: 999,
                         }}
-                      />                     
+                      />
+                    </TableCell>
+                    <TableCell sx={{ borderColor: C.border }}>
+                      {row.status === OrderStatus.MANAGER_APPROVED && row.cancelledReason ? (
+                        <Chip
+                          label="Chờ duyệt hủy đơn do khách yêu cầu"
+                          color="warning"
+                          size="small"
+                          sx={{
+                            fontWeight: 600,
+                            borderRadius: 999,
+                          }}
+                        />                     
+                      ) : (
+                        <Chip
+                          label="Không có"
+                          color="primary"
+                          size="small"
+                          sx={{
+                            fontWeight: 600,
+                            borderRadius: 999,
+                          }}
+                        /> 
                       )}
+                    </TableCell>
+                    <TableCell sx={{ color: C.text, borderColor: C.border }}>
+                      {row.isOrderShippingCreated ? "Đã tạo" : "Chưa tạo"}
                     </TableCell>
                     <TableCell align="center" sx={{ borderColor: C.border }}>
                       <Stack direction="row" spacing={1} justifyContent="center">

@@ -2,7 +2,7 @@ import type { HttpResponse } from '@/types/common';
 import HttpClient from '@/utils/HttpClient';
 import { GetParams, GetParamsWithStatus, PaginatedResponse } from './base-service';
 import { ProductPayload } from '@/types/product';
-import { BodyPayload, IArchiveOrder, ICancellationTicket, IExchangeOrder, IOrder, OrderPayload } from '@/types/order';
+import { ApprovedPayload, BodyPayload, IArchiveOrder, ICancellationTicket, IExchangeOrder, IOrder, OrderPayload, RejectedPayload } from '@/types/order';
 import { Dayjs } from 'dayjs';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api'; 
@@ -386,12 +386,12 @@ export const approvedByAppEmployee = (id: string, status: string) => {
 }
 
 // Duyệt bởi quản lý
-export const approvedByManager = (id: string, payload: {status: string, approvedBy: string, approvedDate: Dayjs }) => {
+export const approvedByManager = (id: string, payload: ApprovedPayload) => {
   return HttpClient.patch<HttpResponse>(`${prefix}/order-approved-by-manager/${id}`, payload as any)
 }
 
 // Từ chối bởi quản lý
-export const rejectedByManager = (id: string, payload: { type: string, status: string, approvedBy: string, reasonRejected: string, rejectedDate: Dayjs  }) => {
+export const rejectedByManager = (id: string, payload: RejectedPayload) => {
   return HttpClient.patch<HttpResponse>(`${prefix}/order-rejected-by-manager/${id}`, payload as any)
 }
 
@@ -426,7 +426,7 @@ export const deleteOrderWithStatusPendingManagerApproval = (id: string) => {
 }
 
 // Duyệt đơn giao nhận bởi quản lý
-export const approvedExchangeOrderByManager = (id: string, payload: {status: string, approvedBy: string, approvedDate: Dayjs }) => {
+export const approvedExchangeOrderByManager = (id: string, payload: ApprovedPayload) => {
   return HttpClient.patch<HttpResponse>(`${prefix}/exchange-order-approved-by-manager/${id}`, payload as any)
 }
 
