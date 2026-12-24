@@ -1,7 +1,7 @@
 import NavigateBack from "@/components/Back";
 import CustomPagination from "@/components/Pagination/CustomPagination";
 import { C } from "@/constants/colors";
-import { ExchangeOrderStatus } from "@/constants/status";
+import { ApprovedStatus, ExchangeOrderStatus } from "@/constants/status";
 import { useFetchData } from "@/hooks/useFetchData";
 import { getExchangeOrdersWithStatus } from "@/services/order-service";
 import { IExchangeOrder } from "@/types/order";
@@ -37,15 +37,13 @@ type FilterKey = "all" | "approved" | "rejected";
 // Map filter UI -> status gửi xuống BE
 const STATUS_PARAM: Record<FilterKey, string> = {
     all: "all",
-    approved: ExchangeOrderStatus.MANAGER_APPROVED,
-    rejected: ExchangeOrderStatus.MANAGER_REJECTED,
+    approved: ApprovedStatus.APPROVED,
+    rejected: ApprovedStatus.REJECTED,
 };
 
 // Các trạng thái coi là "bị từ chối"
 const REJECTED_STATUSES: string[] = [
-    ExchangeOrderStatus.MANAGER_REJECTED,
-    ExchangeOrderStatus.REJECTED,
-    ExchangeOrderStatus.DELIVERY_FAILED,
+    ApprovedStatus.REJECTED,
 ];
 
 const statusDisplay = (status: string) => {
